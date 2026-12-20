@@ -1,0 +1,59 @@
+import { Suspense } from "react"
+import { currentUser } from "@clerk/nextjs/server"
+import { SignOutButton } from "@clerk/nextjs"
+import { Download } from "lucide-react"
+import { CriteriaEditor } from "@/components/criteria-editor"
+import { ReminderSettings } from "@/components/reminder-settings"
+import { PageSkeleton } from "@/components/skeletons"
+import { getContext, getCriteria } from "@/lib/data"
+
+async function SettingsView() {
+  const { userId, settings } = await getContext()
+  const [criteria, user] = await Promise.all([getCriteria(userId), currentUser()])
+  const email = user?.primaryEmailAddress?.emailAddress
+
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="text-2xl font-semibold tracking-tight">Réglages</h1>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-muted-foreground">Critères</h2>
+        <CriteriaEditor criteria={criteria} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-muted-foreground">Rappel</h2>
+        <ReminderSettings enabled={settings.reminderEnabled} time={settings.reminderTime} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-muted-foreground">Compte</h2>
+        <div className="divide-y rounded-2xl border bg-card">
+          <div className="flex h-13 items-center gap-3 px-3.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase">
+              {(user?.firstName ?? email ?? "?").charAt(0)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[15px]">{email}</span>
+          </div>
+          <a href="/api/export" download className="flex h-13 items-center gap-3 px-3.5 text-[15px] hover:bg-secondary/50">
+            <Download className="size-4 text-muted-foreground" aria-hidden="true" />
+            Exporter en CSV
+          </a>
+          <SignOutButton redirectUrl="/sign-in">
+            <button type="button" className="flex h-13 w-full items-center px-3.5 text-[15px] font-medium text-red-400">
+              Se déconnecter
+            </button>
+          </SignOutButton>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <SettingsView />
+    </Suspense>
+  )
+}

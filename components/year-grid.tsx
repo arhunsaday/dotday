@@ -1,0 +1,203 @@
+"use client"
+
+import Link from "next/link"
+import { Fragment, useMemo, useState } from "react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { dayKey, daysInMonth } from "@/lib/day"
+import {
+  cellColor,
+  EMPTY_CELL,
+  formatNumber,
+  isGood,
+  MOODS,
+  OFF_CELL,
+  shade,
+  valueOf,
+  type Criterion,
+  type DayEntry,
+  type Lens,
+} from "@/lib/criteria"
+
+const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
+
+type Props = { year: number; today: string; criteria: Criterion[]; entries: DayEntry[] }
+
+export function YearGrid({ year, today, criteria, entries }: Props) {
+  const [lens, setLens] = useState<Lens>("day")
+  const byDay = useMemo(() => new Map(entries.map((e) => [e.day, e])), [entries])
+  const criterion = criteria.find((c) => c.id === lens)
+
+  const numberRange = useMemo<[number, number] | undefined>(() => {
+    if (criterion?.type !== "number") return undefined
+    const values = entries.flatMap((e) => (e.values[criterion.id] === undefined ? [] : [e.values[criterion.id]]))
+    return values.length ? [Math.min(...values), Math.max(...values)] : undefined
+  }, [criterion, entries])
+
+  const lenses = [{ id: "day", name: "Journée", color: `conic-gradient(${MOODS.map((m) => m.color).join(", ")})` }, ...criteria]
+  const currentYear = Number(today.slice(0, 4))
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <header className="flex items-center justify-between">
+        <h1 className="font-mono text-[28px] font-bold tracking-tight">{year}</h1>
+        <div className="flex gap-1.5">
+          <Link
+            href={`/year?year=${year - 1}`}
+            aria-label="Année précédente"
+            className="flex size-9 items-center justify-center rounded-lg border hover:bg-secondary"
+          >
+            <ChevronLeft className="size-4" />
+          </Link>
+          {year < currentYear ? (
+            <Link
+              href={`/year?year=${year + 1}`}
+              aria-label="Année suivante"
+              className="flex size-9 items-center justify-center rounded-lg border hover:bg-secondary"
+            >
+              <ChevronRight className="size-4" />
+            </Link>
+          ) : (
+            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-lg border opacity-30">
+              <ChevronRight className="size-4" />
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div role="tablist" aria-label="Vue" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+        {lenses.map((l) => {
+          const selected = l.id === lens
+          return (
+            <button
+              key={l.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setLens(l.id)}
+              className={cn(
+                "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
+                selected ? "border-foreground bg-foreground text-background" : "border-zinc-700 text-zinc-300",
+              )}
+            >
+              <span className="size-2 rounded-full" style={{ background: l.color }} />
+              {l.name}
+            </button>
+          )
+        })}
+      </div>
+
+      <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries)}</p>
+
+      <div className="flex flex-col gap-1.5">
+        <div
+          aria-hidden="true"
+          className="grid grid-cols-[18px_repeat(12,minmax(0,1fr))] gap-x-[3px] text-center text-[10px] font-semibold text-muted-foreground"
+        >
+          <span />
+          {MONTHS.map((m, i) => (
+            <span key={i}>{m}</span>
+          ))}
+        </div>
+        <div className="grid grid-cols-[18px_repeat(12,minmax(0,1fr))] gap-[3px]">
+          {Array.from({ length: 31 }, (_, d) => d + 1).map((date) => (
+            <Fragment key={date}>{row(date)}</Fragment>
+          ))}
+        </div>
+      </div>
+
+      <Legend lens={lens} criterion={criterion} numberRange={numberRange} />
+    </div>
+  )
+
+  function row(date: number) {
+    return (
+      <>
+        <span className="font-mono text-[9px] leading-[14px] text-muted-foreground">
+          {date === 1 || date % 5 === 0 ? date : ""}
+        </span>
+        {MONTHS.map((_, month) => {
+          if (date > daysInMonth(year, month)) return <span key={month} />
+          const day = dayKey(year, month, date)
+          const entry = byDay.get(day)
+          const isToday = day === today
+          const style = {
+            background: cellColor(lens, criteria, entry, numberRange),
+            boxShadow: isToday ? "0 0 0 1.5px var(--background), 0 0 0 3px #fafafa" : entry ? undefined : "inset 0 0 0 1px #27272a",
+          }
+          if (day > today) return <span key={month} className="h-3.5 rounded-[3px] opacity-40" style={style} />
+          return (
+            <Link
+              key={month}
+              href={isToday ? "/" : `/day/${day}`}
+              prefetch={false}
+              aria-label={day}
+              className="h-3.5 rounded-[3px] transition-transform hover:scale-125"
+              style={style}
+            />
+          )
+        })}
+      </>
+    )
+  }
+}
+
+const days = (n: number) => `${n} jour${n > 1 ? "s" : ""}`
+
+function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry[]): string {
+  if (!entries.length) return "Aucun jour rempli cette année"
+  const percent = (n: number) => `${Math.round((n / entries.length) * 100)} %`
+  if (lens === "day") {
+    const ratings = entries.flatMap((e) => (e.rating ? [e.rating] : []))
+    const avg = ratings.length ? formatNumber(ratings.reduce((a, b) => a + b, 0) / ratings.length) : "—"
+    return `Moyenne ${avg} · ${days(entries.length)} rempli${entries.length > 1 ? "s" : ""}`
+  }
+  if (!criterion) return ""
+  const values = entries.flatMap((e) => {
+    const v = valueOf(criterion, e)
+    return v === undefined ? [] : [v]
+  })
+  if (criterion.type === "boolean") {
+    const good = entries.filter((e) => isGood(criterion, valueOf(criterion, e))).length
+    return `${days(good)} · ${percent(good)}`
+  }
+  if (!values.length) return "Pas encore de valeur"
+  const avg = formatNumber(values.reduce((a, b) => a + b, 0) / values.length)
+  return criterion.type === "scale" ? `Moyenne ${avg} / 5` : `Moyenne ${avg}${criterion.unit ? ` ${criterion.unit}` : ""}`
+}
+
+function Legend({
+  lens,
+  criterion,
+  numberRange,
+}: {
+  lens: Lens
+  criterion: Criterion | undefined
+  numberRange: [number, number] | undefined
+}) {
+  let items: { color: string; label: string }[] = []
+  if (lens === "day") items = MOODS.map((m) => ({ color: m.color, label: m.label }))
+  else if (criterion?.type === "boolean")
+    items = [
+      { color: criterion.color, label: criterion.inverted ? "Sans" : "Oui" },
+      { color: OFF_CELL, label: criterion.inverted ? "Avec" : "Non" },
+    ]
+  else if (criterion?.type === "scale")
+    items = [1, 2, 3, 4, 5].map((n) => ({ color: shade(criterion.color, criterion.inverted ? 6 - n : n), label: String(n) }))
+  else if (criterion && numberRange)
+    items = [1, 3, 5].map((level, i) => ({
+      color: shade(criterion.color, level),
+      label: formatNumber(numberRange[0] + ((numberRange[1] - numberRange[0]) * i) / 2),
+    }))
+
+  return (
+    <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 pt-0.5">
+      {[...items, { color: EMPTY_CELL, label: "Vide" }].map((item) => (
+        <span key={item.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="size-3 rounded-[3px] shadow-[inset_0_0_0_1px_#27272a]" style={{ background: item.color }} />
+          {item.label}
+        </span>
+      ))}
+    </div>
+  )
+}
