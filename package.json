@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "build:vercel": "node scripts/stamp-sw.mjs && next build && node scripts/migrate-production.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

@@ -7,6 +7,7 @@ import { db } from "@/lib/db"
 import { criteria, entries, entryValues, pushSubscriptions, userSettings } from "@/lib/db/schema"
 import { getContext, requireUserId } from "@/lib/data"
 import { isValidDay } from "@/lib/day"
+import { nextMonday, type Goal } from "@/lib/goals"
 import { PALETTE } from "@/lib/criteria"
 import { sendPush } from "@/lib/push"
 
@@ -43,7 +44,7 @@ export async function saveDay(input: z.input<typeof savePatch>) {
   if (!values.length) return
 
   const owned = await db
-    .select({ id: criteria.id })
+    .select({ id: criteria.id, type: criteria.type })
     .from(criteria)
     .where(
       and(
@@ -54,9 +55,11 @@ export async function saveDay(input: z.input<typeof savePatch>) {
         ),
       ),
     )
-  const ownedIds = new Set(owned.map((c) => c.id))
+  const ownedTypes = new Map(owned.map((c) => [c.id, c.type]))
   for (const [criterionId, value] of values) {
-    if (!ownedIds.has(criterionId)) continue
+    const type = ownedTypes.get(criterionId)
+    if (!type) continue
+    if (value !== null && ((type === "time" && (!Number.isInteger(value) || value < 0 || value > 1439)) || (type === "duration" && (!Number.isInteger(value) || value < 0 || value > 1440)))) continue
     if (value === null) {
       await db
         .delete(entryValues)
@@ -78,33 +81,48 @@ export async function deleteDay(day: string) {
   await db.delete(entries).where(and(eq(entries.userId, userId), eq(entries.day, date)))
 }
 
+const goalSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("daily") }),
+  z.object({ kind: z.literal("weekdays"), days: z.array(z.number().int().min(0).max(6)).min(1).max(7).transform(days => [...new Set(days)].sort()) }),
+  z.object({ kind: z.literal("weekly"), count: z.number().int().min(1).max(7) }),
+])
+
 const criterionFields = z.object({
   name: z.string().trim().min(1).max(40),
   color: z.string().refine((c) => PALETTE.includes(c)),
   inverted: z.boolean(),
   unit: z.string().trim().max(8).nullable(),
   step: z.number().positive().max(1000),
+  goal: goalSchema.optional(),
 })
 
+function goalVersion(goal: Goal, today: string) { return { ...goal, effectiveOn: nextMonday(today) } }
+
 export async function createCriterion(input: z.input<typeof criterionFields> & { type: string }) {
-  const userId = await requireUserId()
-  const fields = criterionFields.parse(input)
-  const type = z.enum(["scale", "boolean", "number"]).parse(input.type)
+  const { userId, today } = await getContext()
+  const { goal, ...fields } = criterionFields.parse(input)
+  const type = z.enum(["scale", "boolean", "number", "duration", "time"]).parse(input.type)
   const [{ max }] = await db
     .select({ max: sql<number>`coalesce(max(${criteria.position}), -1)` })
     .from(criteria)
     .where(eq(criteria.userId, userId))
-  await db.insert(criteria).values({ ...fields, type, userId, position: Number(max) + 1 })
+  await db.insert(criteria).values({ ...fields, type, userId, position: Number(max) + 1, goals: type === "boolean" && goal && goal.kind !== "daily" ? [goalVersion(goal, today)] : [] })
   refresh()
 }
 
 export async function updateCriterion(id: string, input: z.input<typeof criterionFields>) {
-  const userId = await requireUserId()
-  const fields = criterionFields.parse(input)
-  await db
-    .update(criteria)
-    .set(fields)
-    .where(and(eq(criteria.id, z.uuid().parse(id)), eq(criteria.userId, userId)))
+  const { userId, today } = await getContext()
+  const { goal, ...fields } = criterionFields.parse(input)
+  const idValue = z.uuid().parse(id)
+  if (goal) {
+    // Replace only the upcoming version; all prior versions stay immutable.
+    const version = goalVersion(goal, today)
+    const serialized = JSON.stringify([version])
+    await db.update(criteria).set({ ...fields, goals: sql`coalesce((select jsonb_agg(g) from jsonb_array_elements(${criteria.goals}) g where g->>'effectiveOn' < ${version.effectiveOn}), '[]'::jsonb) || ${serialized}::jsonb` })
+      .where(and(eq(criteria.id, idValue), eq(criteria.userId, userId), eq(criteria.type, "boolean"), isNull(criteria.archivedAt)))
+  } else {
+    await db.update(criteria).set(fields).where(and(eq(criteria.id, idValue), eq(criteria.userId, userId), isNull(criteria.archivedAt)))
+  }
   refresh()
 }
 

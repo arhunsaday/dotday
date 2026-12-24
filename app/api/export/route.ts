@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server"
 import { getCriteria, getEntries } from "@/lib/data"
-import { valueOf } from "@/lib/criteria"
+import { formatCriterionValue, valueOf } from "@/lib/criteria"
 
 const cell = (value: string | number | null | undefined) => {
   const text = value === null || value === undefined ? "" : String(value)
@@ -15,7 +15,7 @@ export async function GET() {
   const rows = entries.map((e) => [
     e.day,
     e.rating,
-    ...criteria.map((c) => valueOf(c, e)),
+    ...criteria.map((c) => {const value=valueOf(c,e);return value!==undefined&&(c.type==="duration"||c.type==="time")?formatCriterionValue(c,value,"en"):value}),
     e.tags.join(" "),
     e.note,
   ])

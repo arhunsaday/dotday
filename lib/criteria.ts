@@ -1,6 +1,7 @@
+import { goalAt, isRestDay, type GoalVersion } from "./goals"
 import type { Locale } from "./locale"
 
-export type CriterionType = "scale" | "boolean" | "number"
+export type CriterionType = "scale" | "boolean" | "number" | "duration" | "time"
 
 export type Criterion = {
   id: string
@@ -10,6 +11,7 @@ export type Criterion = {
   color: string
   unit: string | null
   step: number
+  goals?: GoalVersion[]
 }
 
 export type DayEntry = {
@@ -39,12 +41,17 @@ export const PALETTE = [
   "#a3e635",
   "#f87171",
   "#2dd4bf",
+  "#facc15", "#f59e0b", "#ea580c", "#ef4444", "#be185d", "#e879f9",
+  "#c084fc", "#6366f1", "#2563eb", "#0ea5e9", "#0891b2", "#10b981",
+  "#15803d", "#84cc16", "#a16207", "#a8a29e", "#64748b", "#e4e4e7",
 ]
 
 export const TYPE_LABELS: Record<CriterionType, string> = {
   scale: "Échelle 1–5",
   boolean: "Oui / non",
   number: "Nombre",
+  duration: "Durée",
+  time: "Heure",
 }
 
 export const DEFAULT_CRITERIA: Omit<Criterion, "id">[] = [
@@ -57,6 +64,20 @@ export const DEFAULT_CRITERIA: Omit<Criterion, "id">[] = [
 
 export const EMPTY_CELL = "#18181b"
 export const OFF_CELL = "#3f3f46"
+export const REST_CELL = "#52525b"
+export const isNumeric = (type: CriterionType) => type === "number" || type === "duration" || type === "time"
+
+export function formatCriterionValue(criterion: Criterion, value: number, locale: Locale = "fr") {
+  if (criterion.type === "time") {
+    const minutes = Math.max(0, Math.min(1439, Math.round(value)))
+    return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
+  }
+  if (criterion.type === "duration") {
+    const minutes = Math.max(0, Math.round(value))
+    return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"
+  }
+  return formatNumber(value, locale)
+}
 
 /** An untouched yes/no criterion on a day that has an entry counts as "no". */
 export function valueOf(criterion: Criterion, entry: DayEntry | undefined): number | undefined {
@@ -68,7 +89,7 @@ export function valueOf(criterion: Criterion, entry: DayEntry | undefined): numb
 
 /** Whether a value is the outcome you want; numbers have no such outcome. */
 export function isGood(criterion: Criterion, value: number | undefined): boolean | null {
-  if (value === undefined || criterion.type === "number") return null
+  if (value === undefined || isNumeric(criterion.type)) return null
   if (criterion.type === "boolean") return criterion.inverted ? value === 0 : value === 1
   return criterion.inverted ? value <= 2 : value >= 4
 }
@@ -94,7 +115,11 @@ export function cellColor(
   if (!criterion) return EMPTY_CELL
   const value = valueOf(criterion, entry)
   if (value === undefined) return EMPTY_CELL
-  if (criterion.type === "boolean") return isGood(criterion, value) ? criterion.color : OFF_CELL
+  if (criterion.type === "boolean") {
+    if (isGood(criterion, value)) return criterion.color
+    if (isRestDay(criterion, entry.day) || goalAt(criterion, entry.day).kind === "weekly") return REST_CELL
+    return OFF_CELL
+  }
   if (criterion.type === "scale") return shade(criterion.color, criterion.inverted ? 6 - value : value)
   const [min, max] = numberRange ?? [value, value]
   const level = max === min ? 5 : 1 + Math.round(((value - min) / (max - min)) * 4)

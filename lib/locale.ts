@@ -12,4 +12,4 @@ export function translator(locale: Locale): Translate {
 export const intlLocale = (locale: Locale) => locale === "en" ? "en-GB" : "fr-FR"
 
 export const MOOD_EN = ["Rough", "Meh", "Okay", "Good", "Great"] as const
-export const TYPE_EN = { scale: "Scale 1–5", boolean: "Yes / no", number: "Number" } as const
+export const TYPE_EN = { scale: "Scale 1–5", boolean: "Yes / no", number: "Number", duration: "Duration", time: "Time" } as const

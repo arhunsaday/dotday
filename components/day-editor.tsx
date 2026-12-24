@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { mergeDayPatch, type DayPatch } from "@/lib/day-patch"
 import { addDays, formatDay } from "@/lib/day"
+import { BEFORE_REFRESH, type RefreshGuard } from "@/lib/pwa-refresh"
+import { goalAt, goalProgress, isRestDay } from "@/lib/goals"
 import { formatNumber, MOODS, type Criterion, type DayEntry } from "@/lib/criteria"
 
 type Status = "idle" | "error"
@@ -98,6 +100,20 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
     if (noteTimer.current) clearTimeout(noteTimer.current)
   }, [])
 
+  useEffect(()=>{
+    const guard=(ev:Event)=>{
+      const event=ev as CustomEvent<RefreshGuard>
+      event.detail.waits.push((async()=>{
+        // Moving focus away from the editor flushes its pending note.
+        if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
+        if(noteTimer.current) return false
+        while(true){const current=queue.current;await current;if(current===queue.current)break}
+        return !failed.current && !noteTimer.current
+      })())
+    }
+    window.addEventListener(BEFORE_REFRESH,guard)
+    return ()=>window.removeEventListener(BEFORE_REFRESH,guard)
+  },[])
   const navigating = useRef(false)
   async function navigateDay(target: string) {
     if (!onDayNavigate || navigating.current || deleting) return
@@ -161,6 +177,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   const isToday = day === today
   const allTags = [...new Set([...tags, ...recentTags])]
   const hasEntry = entry !== null || rating !== null || note !== "" || tags.length > 0 || Object.keys(values).length > 0
+
+  const goalEntries = [...weekEntries.filter(e=>e.day!==day), ...(hasEntry ? [{day,rating,note,tags,values}] : [])]
 
   return (
     <div className="flex flex-col gap-5">
@@ -264,8 +282,12 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         <section className="flex flex-col gap-2">
           <h2 className="text-[13px] font-medium text-muted-foreground">{t("Critères", "Criteria")}</h2>
           <div className="divide-y rounded-2xl border bg-card">
-            {criteria.map((criterion) => (
-              <div key={criterion.id} className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2">
+            {criteria.map((criterion) => {
+              const progress=goalProgress(criterion,goalEntries,day)
+              const rest=isRestDay(criterion,day)
+              const goal=goalAt(criterion,day)
+              return <div key={criterion.id} className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2">
+                <div className="flex min-w-0 flex-col gap-1">
                 <span className="flex min-w-0 items-center gap-2.5 text-[15px]">
                   <span className="size-2 shrink-0 rounded-full" style={{ background: criterion.color }} />
                   <span className="truncate">{criterion.name}</span>
@@ -273,6 +295,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
                     <span className="shrink-0 rounded-md border px-1.5 text-[11px] text-muted-foreground">{t("inversé", "inverted")}</span>
                   )}
                 </span>
+                {progress && <span className="pl-4 text-xs text-muted-foreground">{rest ? t("Repos · ","Rest · ") : ""}{goal.kind==="weekly" ? t("Semaine · ","Week · ") : ""}{progress.done}/{progress.target} {t("jours","days")}</span>}
+                </div>
                 <CriterionControl
                   criterion={criterion}
                   value={values[criterion.id]}
@@ -280,7 +304,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
                   onChange={(value) => setValue(criterion.id, value)}
                 />
               </div>
-            ))}
+            })}
           </div>
         </section>
       )}
@@ -405,7 +429,32 @@ function CriterionControl({
     )
   }
 
+  if (criterion.type === "duration" || criterion.type === "time") return <ClockControl criterion={criterion} value={value} onChange={onChange} />
   return <NumberControl criterion={criterion} value={value} fallback={fallback} onChange={onChange} />
+}
+
+function ClockControl({ criterion, value, onChange }: {criterion: Criterion; value: number | undefined; onChange: (value: number | null)=>void}) {
+  const {t}=useLocale()
+  const [draft,setDraft]=useState<string|null>(null)
+  const duration=criterion.type==="duration"
+  const asClock=(n:number)=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")
+  const text=draft??(value===undefined?"":asClock(value))
+  function commit() {
+    if(draft===null)return
+    setDraft(null)
+    if(!draft.trim()){onChange(null);return}
+    const match=draft.match(/^(\d{1,2}):([0-5]\d)$/)
+    if(!match){toast.error(t("Format : HH:MM","Format: HH:MM"));return}
+    const n=Number(match[1])*60+Number(match[2])
+    if(n>(duration?1440:1439)){toast.error(t("Heure ou durée invalide","Invalid time or duration"));return}
+    onChange(n)
+  }
+  return <div className="flex shrink-0 items-center gap-1">
+    <input aria-label={criterion.name} value={text} placeholder="HH:MM" type={duration?"text":"time"}
+      onChange={e=>setDraft(e.target.value)} onBlur={commit} onKeyDown={e=>e.key==="Enter"&&e.currentTarget.blur()}
+      className="w-24 rounded-lg border bg-background px-2 py-2 text-center font-mono text-sm"/>
+    {value!==undefined&&<button type="button" aria-label={t("Effacer "+criterion.name,"Clear "+criterion.name)} className="min-h-10 px-2 text-muted-foreground" onClick={()=>{setDraft(null);onChange(null)}}>×</button>}
+  </div>
 }
 
 function NumberControl({

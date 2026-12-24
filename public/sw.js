@@ -22,3 +22,11 @@ self.addEventListener("notificationclick", (event) => {
     }),
   )
 })
+
+// Do not activate an update while the currently open page is still editing.
+self.addEventListener("message", event => {
+  if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting())
+})
+self.addEventListener("activate", event => {
+  event.waitUntil(self.clients.claim())
+})

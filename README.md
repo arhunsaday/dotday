@@ -42,3 +42,11 @@ pnpm dev
 Les rappels utilisent le PushManager de la registration du service worker, avec gestion distincte des permissions, de la disponibilité et de l’abonnement par appareil. L’abonnement est demandé directement au clic, notamment pour iOS.
 
 La navigation garde une fenêtre de dates proches en mémoire de l’onglet (±7 jours, réutilisée pendant deux minutes). Les écritures restent des Server Actions PostgreSQL ; on attend les sauvegardes en cours avant de changer de jour et on actualise le cache avec les changements confirmés. La suppression d’une journée nécessite une confirmation et ne supprime que l’entrée du compte et ses valeurs. Les autres journées et critères sont préservés.
+
+## Critères et objectifs flexibles
+
+Les critères numériques incluent nombre, durée (minutes stockées, affichage heures/minutes) et heure (minutes depuis minuit). Les exemples ouvrent un brouillon modifiable sans créer de critère tant que l’utilisateur n’enregistre pas. Les critères oui/non peuvent suivre un objectif quotidien, des jours fixes ou X jours par semaine. Un changement de fréquence prend effet le lundi suivant ; ses versions précédentes sont conservées dans `criteria.goals`. Les jours de repos ne sont pas des échecs et le journal permet toujours de saisir une activité hors objectif. Les anciens critères restent quotidiens par défaut.
+
+Le build Vercel exécute la migration Drizzle après compilation **uniquement en Production**, puis vérifie la présence du nouveau schéma sur la connexion de l’application. Un échec empêche la promotion. Les previews ne touchent pas aux données de production. La migration 0001 est uniquement additive.
+
+Les invites d’installation et de mise à jour sont proposées selon le navigateur ; l’actualisation attend les sauvegardes du journal et ne se déclenche qu’au clic. Le service worker est estampillé avec le commit Vercel, sans requêtes régulières vers un endpoint de version.

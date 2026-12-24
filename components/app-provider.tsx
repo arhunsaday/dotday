@@ -2,6 +2,7 @@
 
 import { ClerkProvider } from "@clerk/nextjs"
 import { enUS, frFR } from "@clerk/localizations"
+import { PwaPrompts } from "./pwa-prompts"
 import { Toaster } from "@/components/ui/sonner"
 import { LanguageSync, useLocale } from "@/components/locale"
 import type { ReactNode } from "react"
@@ -31,6 +32,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }}
     >
       <LanguageSync />
+      <PwaPrompts />
       {children}
       <Toaster theme="dark" position="top-center" />
     </ClerkProvider>
