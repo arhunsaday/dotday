@@ -1,5 +1,7 @@
 "use client"
 
+import { useLocale } from "@/components/locale"
+
 import { useState, useSyncExternalStore, useTransition } from "react"
 import { Bell } from "lucide-react"
 import { toast } from "sonner"
@@ -26,6 +28,7 @@ function detectSupport(): Support {
 }
 
 export function ReminderSettings({ enabled: initialEnabled, time: initialTime }: { enabled: boolean; time: string }) {
+  const { t } = useLocale()
   const [enabled, setEnabled] = useState(initialEnabled)
   const [time, setTime] = useState(initialTime)
   const detected = useSyncExternalStore(noop, detectSupport, () => "checking" as Support)
@@ -66,7 +69,7 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
         await updateReminder({ enabled: next, time })
         setEnabled(next)
       } catch {
-        toast.error(next ? "Notifications refusées sur cet appareil." : "Impossible de désactiver le rappel.")
+        toast.error(next ? t("Notifications refusées sur cet appareil.", "Notifications denied on this device.") : t("Impossible de désactiver le rappel.", "Could not disable the reminder."))
       }
     })
   }
@@ -78,7 +81,7 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
       try {
         await updateReminder({ enabled, time: value })
       } catch {
-        toast.error("Impossible d'enregistrer l'heure.")
+        toast.error(t("Impossible d'enregistrer l'heure.", "Could not save the time."))
       }
     })
   }
@@ -86,7 +89,7 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
   function test() {
     startTransition(async () => {
       const { sent } = await sendTestNotification()
-      if (sent === 0) toast.error("Aucun appareil abonné. Désactive puis réactive le rappel.")
+      if (sent === 0) toast.error(t("Aucun appareil abonné. Désactive puis réactive le rappel.", "No subscribed device. Turn the reminder off and on again."))
     })
   }
 
@@ -97,13 +100,13 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
       <div className="flex h-13 items-center justify-between gap-3 px-3.5">
         <span className="flex items-center gap-2.5 text-[15px]">
           <Bell className="size-4" aria-hidden="true" />
-          Rappel quotidien
+          {t("Rappel quotidien", "Daily reminder")}
         </span>
         <button
           type="button"
           role="switch"
           aria-checked={enabled}
-          aria-label="Rappel quotidien"
+          aria-label={t("Rappel quotidien", "Daily reminder")}
           disabled={pending || support === "checking" || (blocked && !enabled)}
           onClick={toggle}
           className={cn(
@@ -116,12 +119,12 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
       </div>
       <div className={cn("flex h-13 items-center justify-between gap-3 px-3.5", !enabled && "opacity-40")}>
         <label htmlFor="reminder-time" className="text-[15px]">
-          Heure
+          {t("Heure", "Time")}
         </label>
         <div className="flex items-center gap-2">
           {enabled && (
-            <Button variant="ghost" size="sm" onClick={test} disabled={pending}>
-              Tester
+            <Button variant="ghost" size="sm" onClick={test} disabled={pending || blocked}>
+              {t("Tester", "Test")}
             </Button>
           )}
           <input
@@ -138,9 +141,9 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
       {blocked && (
         <p className="px-3.5 py-3 text-[13px] text-muted-foreground">
           {support === "install" &&
-            "Sur iPhone, ajoute d'abord Dotday à l'écran d'accueil (Partager, puis Sur l'écran d'accueil) et ouvre-le depuis l'icône."}
-          {support === "unsupported" && "Ce navigateur ne gère pas les notifications."}
-          {support === "denied" && "Les notifications sont bloquées pour Dotday dans les réglages du navigateur."}
+            t("Sur iPhone, ajoute d'abord Dotday à l'écran d'accueil (Partager, puis Sur l'écran d'accueil) et ouvre-le depuis l'icône.", "On iPhone, add Dotday to your Home Screen (Share, then Add to Home Screen) and open it from its icon.")}
+          {support === "unsupported" && t("Ce navigateur ne gère pas les notifications.", "This browser does not support notifications.")}
+          {support === "denied" && t("Les notifications sont bloquées pour Dotday dans les réglages du navigateur.", "Dotday notifications are blocked in your browser settings.")}
         </p>
       )}
     </div>

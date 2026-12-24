@@ -1,15 +1,16 @@
 "use client"
 
+import { useLocale } from "@/components/locale"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { CalendarDays, Grid3x3, SlidersHorizontal, TrendingUp } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const ITEMS = [
-  { href: "/", label: "Aujourd'hui", icon: CalendarDays, match: (p: string) => p === "/" || p.startsWith("/day") },
-  { href: "/year", label: "Année", icon: Grid3x3, match: (p: string) => p.startsWith("/year") },
-  { href: "/stats", label: "Tendances", icon: TrendingUp, match: (p: string) => p.startsWith("/stats") },
-  { href: "/settings", label: "Réglages", icon: SlidersHorizontal, match: (p: string) => p.startsWith("/settings") },
+  { href: "/", fr: "Aujourd'hui", en: "Today", icon: CalendarDays, match: (p: string) => p === "/" || p.startsWith("/day") },
+  { href: "/year", fr: "Année", en: "Year", icon: Grid3x3, match: (p: string) => p.startsWith("/year") },
+  { href: "/stats", fr: "Tendances", en: "Trends", icon: TrendingUp, match: (p: string) => p.startsWith("/stats") },
+  { href: "/settings", fr: "Réglages", en: "Settings", icon: SlidersHorizontal, match: (p: string) => p.startsWith("/settings") },
 ]
 
 export function BottomNav() {
@@ -17,13 +18,14 @@ export function BottomNav() {
 }
 
 export function NavBar({ pathname }: { pathname: string | null }) {
+  const { t } = useLocale()
   return (
     <nav
-      aria-label="Navigation"
+      aria-label={t("Navigation", "Navigation")}
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg"
     >
       <div className="mx-auto grid h-16 max-w-md grid-cols-4 px-2">
-        {ITEMS.map(({ href, label, icon: Icon, match }) => {
+        {ITEMS.map(({ href, fr, en, icon: Icon, match }) => {
           const active = pathname !== null && match(pathname)
           return (
             <Link
@@ -43,7 +45,7 @@ export function NavBar({ pathname }: { pathname: string | null }) {
               >
                 <Icon className="size-[18px]" />
               </span>
-              {label}
+              {t(fr, en)}
             </Link>
           )
         })}

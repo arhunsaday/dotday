@@ -20,7 +20,8 @@ function calendarDate(instant: Date, timeZone: string): string {
 }
 
 export function dayInZone(instant: Date, timeZone: string): string {
-  return calendarDate(new Date(instant.getTime() - DAY_START_HOUR * 3_600_000), timeZone)
+  const local = calendarDate(instant, timeZone)
+  return minutesInZone(instant, timeZone) < DAY_START_HOUR * 60 ? addDays(local, -1) : local
 }
 
 export function minutesInZone(instant: Date, timeZone: string): number {
@@ -53,8 +54,8 @@ export function dayKey(year: number, monthIndex: number, date: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(date).padStart(2, "0")}`
 }
 
-export function formatDay(day: string): string {
-  const label = new Intl.DateTimeFormat("fr-FR", {
+export function formatDay(day: string, locale = "fr-FR"): string {
+  const label = new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
     weekday: "long",
     day: "numeric",
