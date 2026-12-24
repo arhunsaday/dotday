@@ -286,6 +286,23 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       )}
 
       <section className="flex flex-col gap-2">
+        <label htmlFor="note" className="text-[13px] font-medium text-muted-foreground">
+          Note
+        </label>
+        <textarea
+          id="note"
+          rows={3}
+          value={note}
+          maxLength={280}
+          onChange={(e) => changeNote(e.target.value)}
+          onBlur={flushNote}
+          placeholder={t("Une note sur ta journée", "A note about your day")}
+          className="min-h-24 resize-y rounded-xl border bg-card px-3.5 py-3 text-base leading-relaxed outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <p className="text-right font-mono text-xs text-muted-foreground">{note.length}/280</p>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-medium text-muted-foreground">Tags</h2>
         <div className="flex flex-wrap gap-2">
           {allTags.map((tag) => {
@@ -309,22 +326,6 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         </div>
       </section>
 
-      <section className="flex flex-col gap-2">
-        <label htmlFor="note" className="text-[13px] font-medium text-muted-foreground">
-          Note
-        </label>
-        <textarea
-          id="note"
-          rows={3}
-          value={note}
-          maxLength={280}
-          onChange={(e) => changeNote(e.target.value)}
-          onBlur={flushNote}
-          placeholder={t("Une note sur ta journée", "A note about your day")}
-          className="min-h-24 resize-y rounded-xl border bg-card px-3.5 py-3 text-base leading-relaxed outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-ring"
-        />
-        <p className="text-right font-mono text-xs text-muted-foreground">{note.length}/280</p>
-      </section>
       {hasEntry && <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-red-400" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" aria-hidden="true" />{t("Supprimer cette journée", "Delete this day")}</button>}
       <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open) }}>
         <DialogContent showCloseButton={!deleting}>
