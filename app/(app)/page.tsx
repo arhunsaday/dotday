@@ -1,20 +1,17 @@
 import { Suspense } from "react"
-import { auth } from "@clerk/nextjs/server"
+import { getOptionalUserId } from "@/lib/data"
 import { DayView } from "@/components/day-view"
 import { DaySkeleton } from "@/components/skeletons"
-import JournalShell from "@/components/journal-shell"
 import { Welcome } from "@/components/welcome"
 
 async function Home() {
-  const { userId } = await auth()
+  const userId = await getOptionalUserId()
   if (!userId) return <Welcome />
 
   return (
-    <JournalShell>
-      <Suspense fallback={<DaySkeleton />}>
-        <DayView />
-      </Suspense>
-    </JournalShell>
+    <Suspense fallback={<DaySkeleton />}>
+      <DayView />
+    </Suspense>
   )
 }
 

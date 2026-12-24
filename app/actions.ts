@@ -70,6 +70,14 @@ export async function saveDay(input: z.input<typeof savePatch>) {
   }
 }
 
+/** Remove one authenticated user's day and its criterion values (FK cascade). */
+export async function deleteDay(day: string) {
+  const date = daySchema.parse(day)
+  const { userId, today } = await getContext()
+  if (date > today) throw new Error("Ce jour n'est pas encore arrivé.")
+  await db.delete(entries).where(and(eq(entries.userId, userId), eq(entries.day, date)))
+}
+
 const criterionFields = z.object({
   name: z.string().trim().min(1).max(40),
   color: z.string().refine((c) => PALETTE.includes(c)),

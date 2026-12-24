@@ -5,7 +5,7 @@ import { PageSkeleton } from "@/components/skeletons"
 import { getContext, getCriteria, getEntries } from "@/lib/data"
 import { addDays } from "@/lib/day"
 import { MOODS, type Criterion } from "@/lib/criteria"
-import { averageRating, goodDays, ratingLinks, streak } from "@/lib/stats"
+import { averageRating, goodDays, ratingLinks, streak, weekdayRatings } from "@/lib/stats"
 
 const MIN_DAYS_FOR_LINKS = 14
 
@@ -22,6 +22,7 @@ async function StatsView() {
     .filter((c) => c.type !== "number")
     .map((c) => ({ criterion: c, ...streak(goodDays(entries, c), today) }))
   const links = ratingLinks(entries, criteria).slice(0, 3)
+  const weekdays = weekdayRatings(entries, today)
 
   return (
     <div className="flex flex-col gap-5">
@@ -58,6 +59,28 @@ async function StatsView() {
             </>
           }
         />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Au fil de la semaine" en="Across the week" /></h2>
+        <div className="rounded-2xl border bg-card p-4">
+          <p className="mb-4 text-xs text-muted-foreground"><T fr="Moyenne des jours notés sur les 90 derniers jours." en="Average of rated days in the last 90 days." /></p>
+          <div className="grid grid-cols-7 gap-1.5">
+            {weekdays.map(({ weekday, count, average }) => {
+              const labelsFr = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+              const labelsEn = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+              return <div key={weekday} className="flex min-w-0 flex-col items-center gap-1.5">
+                <span className="font-mono text-xs font-medium">{average === null ? "—" : <LocalNumber value={average} />}</span>
+                <div className="flex h-24 w-full max-w-9 items-end overflow-hidden rounded-md bg-secondary/60" aria-hidden="true">
+                  {average !== null && <span className="w-full rounded-md" style={{ height: `${average / 5 * 100}%`, backgroundColor: MOODS[Math.round(average) - 1].color }} />}
+                </div>
+                <span className="text-[10px] font-medium text-muted-foreground"><T fr={labelsFr[weekday]} en={labelsEn[weekday]} /></span>
+                <span className="text-[10px] text-muted-foreground"><T fr={`${count} j`} en={`${count} d`} /></span>
+              </div>
+            })}
+          </div>
+          {weekdays.every(d => d.count === 0) && <p className="mt-3 text-xs text-muted-foreground"><T fr="Note tes journées pour voir apparaître tes tendances." en="Rate your days to reveal your trends." /></p>}
+        </div>
       </section>
 
       {series.length > 0 && (
@@ -102,9 +125,10 @@ async function StatsView() {
                   </span>
                 </p>
                 <div className="grid grid-cols-[72px_minmax(0,1fr)_32px] items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
-                  <Bar label={<T fr="Objectif" en="Goal met" />} value={link.withGood} color={link.criterion.color} />
-                  <Bar label={<T fr="Sinon" en="Otherwise" />} value={link.withoutGood} color="#71717a" />
+                  <Bar label={<T fr={`Objectif (${link.withCount})`} en={`Met (${link.withCount})`} />} value={link.withGood} color={link.criterion.color} />
+                  <Bar label={<T fr={`Sinon (${link.withoutCount})`} en={`Other (${link.withoutCount})`} />} value={link.withoutGood} color="#71717a" />
                 </div>
+                <p className="text-[11px] text-muted-foreground"><T fr="Une association observée, pas nécessairement une cause." en="An observed association, not necessarily a cause." /></p>
               </div>
             )
           })

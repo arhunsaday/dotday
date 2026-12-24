@@ -131,3 +131,13 @@
     @apply font-sans;
   }
 }
+
+/* Short navigations use the settled UI immediately; show feedback only for a real wait. */
+.dotday-loading {
+  opacity: 0;
+  animation: dotday-loading-in 120ms ease-out 180ms forwards;
+}
+@keyframes dotday-loading-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dotday-loading { animation-duration: 1ms; }
+}

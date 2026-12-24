@@ -40,3 +40,5 @@ pnpm dev
 - Sur iOS, supprimer l'ancien raccourci de l'écran d'accueil puis réinstaller via Safari si le système a mis en cache l'ancien visuel. L'icône Apple et celles du manifeste sont des PNG statiques, disponibles sans authentification.
 
 Les rappels utilisent le PushManager de la registration du service worker, avec gestion distincte des permissions, de la disponibilité et de l’abonnement par appareil. L’abonnement est demandé directement au clic, notamment pour iOS.
+
+La navigation garde une fenêtre de dates proches en mémoire de l’onglet (±7 jours, réutilisée pendant deux minutes). Les écritures restent des Server Actions PostgreSQL ; on attend les sauvegardes en cours avant de changer de jour et on actualise le cache avec les changements confirmés. La suppression d’une journée nécessite une confirmation et ne supprime que l’entrée du compte et ses valeurs. Les autres journées et critères sont préservés.

@@ -1,15 +1,17 @@
 import "server-only"
 import { cache } from "react"
 import { auth } from "@clerk/nextjs/server"
-import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm"
+import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm"
 import { redirect } from "next/navigation"
 import { db } from "./db"
 import { criteria, entries, entryValues, userSettings } from "./db/schema"
 import { DEFAULT_CRITERIA, type Criterion, type DayEntry } from "./criteria"
 import { dayInZone } from "./day"
 
+export const getOptionalUserId = cache(async () => (await auth()).userId)
+
 export async function requireUserId(): Promise<string> {
-  const { userId } = await auth()
+  const userId = await getOptionalUserId()
   if (!userId) redirect("/sign-in")
   return userId
 }
@@ -49,34 +51,18 @@ export async function getCriteria(userId: string): Promise<Criterion[]> {
 }
 
 export async function getEntries(userId: string, from: string, to: string): Promise<DayEntry[]> {
-  const rows = await db
-    .select()
+  return db.select({
+    day: entries.day,
+    rating: entries.rating,
+    note: entries.note,
+    tags: entries.tags,
+    values: sql<Record<string, number>>`coalesce(jsonb_object_agg(${entryValues.criterionId}, ${entryValues.value}) filter (where ${entryValues.criterionId} is not null), '{}'::jsonb)`,
+  })
     .from(entries)
+    .leftJoin(entryValues, eq(entryValues.entryId, entries.id))
     .where(and(eq(entries.userId, userId), gte(entries.day, from), lte(entries.day, to)))
+    .groupBy(entries.id)
     .orderBy(asc(entries.day))
-  if (!rows.length) return []
-  const values = await db
-    .select()
-    .from(entryValues)
-    .where(
-      inArray(
-        entryValues.entryId,
-        rows.map((r) => r.id),
-      ),
-    )
-  const byEntry = new Map<string, Record<string, number>>()
-  for (const v of values) {
-    const map = byEntry.get(v.entryId) ?? {}
-    map[v.criterionId] = v.value
-    byEntry.set(v.entryId, map)
-  }
-  return rows.map((r) => ({
-    day: r.day,
-    rating: r.rating,
-    note: r.note,
-    tags: r.tags,
-    values: byEntry.get(r.id) ?? {},
-  }))
 }
 
 export async function getLoggedDays(userId: string, from: string): Promise<Set<string>> {

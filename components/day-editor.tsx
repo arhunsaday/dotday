@@ -4,16 +4,19 @@ import { useLocale } from "@/components/locale"
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
-import { Check, ChevronLeft, ChevronRight, Flame, Loader2, Minus, Plus } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flame, Minus, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { saveDay } from "@/app/actions"
+import { deleteDay, saveDay } from "@/app/actions"
 import { cn } from "@/lib/utils"
 import { intlLocale, MOOD_EN } from "@/lib/locale"
-import { mergeDayPatch } from "@/lib/day-patch"
+import { weekForDay, dayHref } from "@/lib/day-window"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { mergeDayPatch, type DayPatch } from "@/lib/day-patch"
 import { addDays, formatDay } from "@/lib/day"
 import { formatNumber, MOODS, type Criterion, type DayEntry } from "@/lib/criteria"
 
-type Status = "idle" | "saving" | "saved" | "error"
+type Status = "idle" | "error"
 type Patch = Omit<Parameters<typeof saveDay>[0], "day">
 
 type Props = {
@@ -24,15 +27,21 @@ type Props = {
   recentTags: string[]
   lastValues: Record<string, number>
   streak: number
+  onDayNavigate?: (day: string) => void
+  weekEntries?: readonly DayEntry[]
+  onSaved?: (patch: DayPatch) => void
+  onDeleted?: () => void
 }
 
-export function DayEditor({ day, today, criteria, entry, recentTags, lastValues, streak }: Props) {
+export function DayEditor({ day, today, criteria, entry, recentTags, lastValues, streak, onDayNavigate, weekEntries = [], onSaved, onDeleted }: Props) {
   const { t, locale } = useLocale()
   const [rating, setRating] = useState(entry?.rating ?? null)
   const [values, setValues] = useState<Record<string, number>>(entry?.values ?? {})
   const [tags, setTags] = useState<string[]>(entry?.tags ?? [])
   const [note, setNote] = useState(entry?.note ?? "")
   const [status, setStatus] = useState<Status>("idle")
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const pending = useRef(0)
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -41,18 +50,19 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
 
   function save(patch: Patch) {
     pending.current++
-    setStatus("saving")
+    setStatus("idle")
     queue.current = queue.current.then(async () => {
       const merged = mergeDayPatch(failed.current ?? {}, patch)
       try {
         await saveDay({ day, ...merged })
         failed.current = null
+        onSaved?.(merged)
       } catch {
         failed.current = merged
         toast.error(t("Impossible d'enregistrer. Réessaie.", "Could not save. Try again."))
       } finally {
         pending.current--
-        if (pending.current === 0 && !noteTimer.current) setStatus(failed.current ? "error" : "saved")
+        if (pending.current === 0 && !noteTimer.current) setStatus(failed.current ? "error" : "idle")
       }
     })
     return queue.current
@@ -70,7 +80,6 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
 
   function changeNote(text: string) {
     setNote(text)
-    setStatus("saving")
     if (noteTimer.current) clearTimeout(noteTimer.current)
     noteTimer.current = setTimeout(() => {
       noteTimer.current = null
@@ -89,6 +98,56 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
     if (noteTimer.current) clearTimeout(noteTimer.current)
   }, [])
 
+  const navigating = useRef(false)
+  async function navigateDay(target: string) {
+    if (!onDayNavigate || navigating.current || deleting) return
+    navigating.current = true
+    try {
+      flushNote()
+      // A repeated user edit while a save is in flight may enqueue another patch.
+      // Wait until the current queue is stable before changing the editor's key.
+      while (true) {
+        const current = queue.current
+        await current
+        if (noteTimer.current) flushNote()
+        if (current === queue.current) break
+      }
+      if (failed.current) {
+        toast.error(t("Enregistre d’abord tes changements avant de changer de jour.", "Save your changes before changing days."))
+        return
+      }
+      onDayNavigate(target)
+    } finally { navigating.current = false }
+  }
+
+  async function removeEntry() {
+    if (deleting || navigating.current) return
+    setDeleting(true)
+    const hadPendingNote = noteTimer.current !== null
+    try {
+      // The confirmed delete supersedes the pending note. Earlier writes must
+      // complete first so none can recreate an entry after it was deleted.
+      if (noteTimer.current) {
+        clearTimeout(noteTimer.current)
+        noteTimer.current = null
+      }
+      await queue.current
+      await deleteDay(day)
+      failed.current = null
+      setRating(null)
+      setValues({})
+      setTags([])
+      setNote("")
+      setStatus("idle")
+      onDeleted?.()
+      setDeleteOpen(false)
+      toast.success(t("Journée supprimée.", "Day deleted."))
+    } catch {
+      if (hadPendingNote) void save({ note })
+      toast.error(t("Impossible de supprimer la journée. Réessaie.", "Could not delete the day. Try again."))
+    } finally { setDeleting(false) }
+  }
+
   function toggleTag(tag: string) {
     if (!tags.includes(tag) && tags.length >= 20) {
       toast.error(t("20 tags maximum.", "20 tags maximum."))
@@ -101,12 +160,16 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
 
   const isToday = day === today
   const allTags = [...new Set([...tags, ...recentTags])]
+  const hasEntry = entry !== null || rating !== null || note !== "" || tags.length > 0 || Object.keys(values).length > 0
 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <div role="status" aria-live="polite"><StatusLine status={status} day={day} today={today} retry={() => void save({})} /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="status" aria-live="polite"><StatusLine status={status} day={day} today={today} retry={() => void save({})} /></div>
+            {!isToday && <Link href="/" prefetch={false} onNavigate={onDayNavigate ? e => { e.preventDefault(); void navigateDay(today) } : undefined} className="rounded-full border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground">{t("Aujourd’hui", "Today")}</Link>}
+          </div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">{formatDay(day, intlLocale(locale))}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -121,6 +184,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
           )}
           <Link
             href={`/day/${addDays(day, -1)}`}
+            prefetch={false}
+            onNavigate={onDayNavigate ? e => { e.preventDefault(); void navigateDay(addDays(day, -1)) } : undefined}
             aria-label={t("Jour précédent", "Previous day")}
             className="flex size-11 items-center justify-center rounded-lg border hover:bg-secondary"
           >
@@ -133,6 +198,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
           ) : (
             <Link
               href={addDays(day, 1) === today ? "/" : `/day/${addDays(day, 1)}`}
+              prefetch={false}
+              onNavigate={onDayNavigate ? e => { e.preventDefault(); void navigateDay(addDays(day, 1)) } : undefined}
               aria-label={t("Jour suivant", "Next day")}
               className="flex size-11 items-center justify-center rounded-lg border hover:bg-secondary"
             >
@@ -141,6 +208,21 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
           )}
         </div>
       </header>
+
+      <div className="grid grid-cols-7 gap-1" aria-label={t("Semaine", "Week")}>
+        {weekForDay(day).map(date => {
+          const selected = date === day
+          const mood = MOODS.find(m => m.value === (selected ? rating : weekEntries.find(e => e.day === date)?.rating))
+          const weekday = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
+          const content = <><span className="truncate text-[10px] capitalize">{weekday.replace(/\.$/, "")}</span><span className="font-mono text-sm font-semibold">{Number(date.slice(-2))}</span><span className="size-2 rounded-full" aria-hidden="true" style={{ backgroundColor: mood?.color ?? "#3f3f46" }} /></>
+          const classes = cn("flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent text-muted-foreground", selected ? "border-white/20 bg-secondary text-foreground" : "hover:bg-secondary/60")
+          const label = `${formatDay(date, intlLocale(locale))} · ${mood ? t(mood.label, MOOD_EN[mood.value - 1]) : t("Non noté", "Not rated")}`
+          if (date > today) return <span key={date} className={cn(classes, "opacity-35")} aria-hidden="true">{content}</span>
+          return <Link key={date} href={dayHref(date, today)} prefetch={false}
+            aria-label={label} aria-current={selected ? "date" : undefined} onNavigate={onDayNavigate ? e => { e.preventDefault(); if (!selected) void navigateDay(date) } : undefined}
+            className={classes}>{content}</Link>
+        })}
+      </div>
 
       <section className="flex flex-col gap-3.5 rounded-2xl border bg-card p-4">
         <h2 className="text-[15px] font-semibold">{t("Ta journée", "Your day")}</h2>
@@ -204,6 +286,23 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       )}
 
       <section className="flex flex-col gap-2">
+        <label htmlFor="note" className="text-[13px] font-medium text-muted-foreground">
+          Note
+        </label>
+        <textarea
+          id="note"
+          rows={3}
+          value={note}
+          maxLength={280}
+          onChange={(e) => changeNote(e.target.value)}
+          onBlur={flushNote}
+          placeholder={t("Une note sur ta journée", "A note about your day")}
+          className="min-h-24 resize-y rounded-xl border bg-card px-3.5 py-3 text-base leading-relaxed outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <p className="text-right font-mono text-xs text-muted-foreground">{note.length}/280</p>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-medium text-muted-foreground">Tags</h2>
         <div className="flex flex-wrap gap-2">
           {allTags.map((tag) => {
@@ -227,21 +326,19 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         </div>
       </section>
 
-      <section className="flex flex-col gap-2">
-        <label htmlFor="note" className="text-[13px] font-medium text-muted-foreground">
-          Note
-        </label>
-        <input
-          id="note"
-          value={note}
-          maxLength={280}
-          onChange={(e) => changeNote(e.target.value)}
-          onBlur={flushNote}
-          placeholder={t("Une ligne sur ta journée", "A line about your day")}
-          className="h-12 rounded-xl border bg-card px-3.5 text-base outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-ring"
-        />
-        <p className="text-right font-mono text-xs text-muted-foreground">{note.length}/280</p>
-      </section>
+      {hasEntry && <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-red-400" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" aria-hidden="true" />{t("Supprimer cette journée", "Delete this day")}</button>}
+      <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open) }}>
+        <DialogContent showCloseButton={!deleting}>
+          <DialogHeader>
+            <DialogTitle>{t("Supprimer cette journée ?", "Delete this day?")}</DialogTitle>
+            <DialogDescription>{t("La note, les critères et les tags de cette date seront effacés de ton journal. Les autres journées ne changent pas.", "The rating, criteria, note and tags for this date will be removed. Other days remain unchanged.")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteOpen(false)}>{t("Annuler", "Cancel")}</Button>
+            <Button type="button" variant="destructive" disabled={deleting} onClick={() => void removeEntry()}>{deleting ? t("Suppression…", "Deleting…") : t("Supprimer", "Delete")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -249,20 +346,6 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
 function StatusLine({ status, day, today, retry }: { status: Status; day: string; today: string; retry: () => void }) {
   const { t } = useLocale()
   if (status === "error") return <button type="button" onClick={retry} className="text-sm text-red-400 underline underline-offset-2">{t("Non enregistré · Réessayer", "Not saved · Retry")}</button>
-  if (status === "saving")
-    return (
-      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-        {t("Enregistrement…", "Saving…")}
-      </span>
-    )
-  if (status === "saved")
-    return (
-      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-        <Check className="size-3.5 text-emerald-400" aria-hidden="true" />
-        {t("Enregistré", "Saved")}
-      </span>
-    )
   const label = day === today ? t("Aujourd'hui", "Today") : addDays(day, 1) === today ? t("Hier", "Yesterday") : t("Jour passé", "Past day")
   return <span className="text-[13px] text-muted-foreground">{label}</span>
 }

@@ -31,6 +31,8 @@ export type RatingLink = {
   withGood: number
   withoutGood: number
   diff: number
+  withCount: number
+  withoutCount: number
 }
 
 const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length
@@ -51,7 +53,7 @@ export function ratingLinks(entries: DayEntry[], criteria: Criterion[], minSampl
     if (good.length < minSamples || bad.length < minSamples) continue
     const withGood = mean(good)
     const withoutGood = mean(bad)
-    links.push({ criterion, withGood, withoutGood, diff: withGood - withoutGood })
+    links.push({ criterion, withGood, withoutGood, diff: withGood - withoutGood, withCount: good.length, withoutCount: bad.length })
   }
   return links.filter((l) => Math.abs(l.diff) >= 0.3).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
 }
@@ -59,4 +61,17 @@ export function ratingLinks(entries: DayEntry[], criteria: Criterion[], minSampl
 export function averageRating(entries: DayEntry[]): number | null {
   const ratings = entries.flatMap((e) => (e.rating === null ? [] : [e.rating]))
   return ratings.length ? mean(ratings) : null
+}
+
+
+/** A weekday average uses rated days only; missing days are never treated as bad ratings. */
+export function weekdayRatings(entries: readonly DayEntry[], today: string, windowDays = 90) {
+  const from = addDays(today, -(windowDays - 1))
+  const groups = Array.from({ length: 7 }, () => [] as number[])
+  for (const entry of entries) {
+    if (entry.day < from || entry.day > today || entry.rating === null) continue
+    const weekday = (new Date(`${entry.day}T12:00:00Z`).getUTCDay() + 6) % 7
+    groups[weekday].push(entry.rating)
+  }
+  return groups.map((values, weekday) => ({ weekday, count: values.length, average: values.length ? mean(values) : null }))
 }
