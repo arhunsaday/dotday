@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { addDays, dayInZone, isValidDay } from "@/lib/day"
 import { cellColor, isGood, OFF_CELL, type Criterion, type DayEntry } from "@/lib/criteria"
-import { ratingLinks, streak } from "@/lib/stats"
+import { ratingLinks, streak, weekdayRatings } from "@/lib/stats"
 import { isReminderDue } from "@/lib/reminders"
 
 const gym: Criterion = { id: "gym", name: "Salle", type: "boolean", inverted: false, color: "#fb923c", unit: null, step: 1 }
@@ -96,4 +96,15 @@ describe("day boundary across DST", () => {
     expect(dayInZone(new Date("2026-10-25T02:59:00Z"), "Europe/Paris")).toBe("2026-10-24")
     expect(dayInZone(new Date("2026-10-25T03:00:00Z"), "Europe/Paris")).toBe("2026-10-25")
   })
+})
+
+
+it("weekday ratings ignore missing ratings, future dates and dates outside the window", () => {
+  const stats = weekdayRatings([
+    entry("2026-12-21", 4), entry("2026-12-14", 2), entry("2026-12-22", null),
+    entry("2026-12-25", 5), entry("2026-07-06", 1),
+  ],"2026-12-24")
+  expect(stats[0]).toEqual({weekday:0,count:2,average:3})
+  expect(stats[1]).toEqual({weekday:1,count:0,average:null})
+  expect(stats[4]).toEqual({weekday:4,count:0,average:null})
 })
