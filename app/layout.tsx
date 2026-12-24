@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: "Dotday",
   description: "Une couleur par jour.",
   applicationName: "Dotday",
-  icons: { apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
+  icons: { apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }] },
   appleWebApp: { capable: true, title: "Dotday", statusBarStyle: "black-translucent" },
 }
 
