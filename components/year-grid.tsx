@@ -1,5 +1,6 @@
 "use client"
 
+import { YearShare } from "@/components/year-share"
 import { useLocale } from "@/components/locale"
 import { MOOD_EN, type Translate, type Locale } from "@/lib/locale"
 import Link from "next/link"
@@ -45,6 +46,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
       <header className="flex items-center justify-between">
         <h1 className="font-mono text-[28px] font-bold tracking-tight">{year}</h1>
         <div className="flex gap-1.5">
+          <YearShare year={year} today={today} entries={entries} />
           <Link
             href={`/year?year=${year - 1}`}
             aria-label={t("Année précédente", "Previous year")}
