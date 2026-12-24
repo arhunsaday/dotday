@@ -27,10 +27,10 @@ async function StatsView() {
   const weekdays = weekdayRatings(entries, today)
 
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold tracking-tight"><T fr="Tendances" en="Trends" /></h1>
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <h1 className="lg:col-span-2 text-2xl font-semibold tracking-tight"><T fr="Tendances" en="Trends" /></h1>
 
-      <section className="grid grid-cols-2 gap-2.5">
+      <section className="grid grid-cols-2 gap-2.5 lg:col-span-2 lg:grid-cols-4 lg:gap-5">
         <StatCard
           label={
             <>

@@ -98,17 +98,20 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
 
       <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries, t, locale, today, year)}</p>
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 lg:flex-row lg:gap-2">
         <div
           aria-hidden="true"
-          className="grid grid-cols-[18px_repeat(12,minmax(0,1fr))] gap-x-[3px] text-center text-[10px] font-semibold text-muted-foreground"
+          className="grid grid-cols-[18px_repeat(12,minmax(0,1fr))] gap-x-[3px] lg:flex lg:flex-col lg:gap-1 lg:text-left lg:text-xs lg:[&>span]:h-6 lg:[&>span]:leading-6 text-center text-[10px] font-semibold text-muted-foreground"
         >
           <span />
           {MONTHS.map((m, i) => (
-            <span key={i}>{m}</span>
+            <span key={i}>
+              <span className="lg:hidden">{m}</span>
+              <span className="hidden lg:inline">{new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(Date.UTC(year, i))}</span>
+            </span>
           ))}
         </div>
-        <div className="grid grid-cols-[18px_repeat(12,minmax(0,1fr))] gap-[3px]">
+        <div className="grid grid-cols-[18px_repeat(12,minmax(0,1fr))] gap-[3px] lg:flex-1 lg:grid-flow-col lg:grid-cols-none lg:grid-rows-[repeat(13,1.5rem)] lg:auto-cols-fr lg:gap-1 lg:[&>*]:h-6 lg:[&>*]:text-center lg:[&>*]:text-xs lg:[&>*]:leading-6">
           {Array.from({ length: 31 }, (_, d) => d + 1).map((date) => (
             <Fragment key={date}>{row(date)}</Fragment>
           ))}

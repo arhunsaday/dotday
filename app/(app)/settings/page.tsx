@@ -14,14 +14,14 @@ async function SettingsView() {
   const email = user?.primaryEmailAddress?.emailAddress
 
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold tracking-tight"><T fr="Réglages" en="Settings" /></h1>
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <h1 className="lg:col-span-2 text-2xl font-semibold tracking-tight"><T fr="Réglages" en="Settings" /></h1>
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Langue" en="Language" /></h2>
         <LanguageSelector />
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-2 lg:row-span-3">
         <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Critères" en="Criteria" /></h2>
         <CriteriaEditor criteria={criteria} today={today} />
       </section>
