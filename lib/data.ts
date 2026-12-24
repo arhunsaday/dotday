@@ -1,4 +1,5 @@
 import "server-only"
+import { cache } from "react"
 import { auth } from "@clerk/nextjs/server"
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm"
 import { redirect } from "next/navigation"
@@ -25,11 +26,11 @@ export async function getSettings(userId: string): Promise<Settings> {
   return created
 }
 
-export async function getContext() {
+export const getContext = cache(async () => {
   const userId = await requireUserId()
   const settings = await getSettings(userId)
   return { userId, settings, today: dayInZone(new Date(), settings.timezone) }
-}
+})
 
 export async function getCriteria(userId: string): Promise<Criterion[]> {
   return db

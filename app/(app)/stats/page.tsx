@@ -1,9 +1,10 @@
+import { T, LocalNumber } from "@/components/locale"
 import { Suspense } from "react"
 import { Flame } from "lucide-react"
 import { PageSkeleton } from "@/components/skeletons"
 import { getContext, getCriteria, getEntries } from "@/lib/data"
 import { addDays } from "@/lib/day"
-import { formatNumber, MOODS, type Criterion } from "@/lib/criteria"
+import { MOODS, type Criterion } from "@/lib/criteria"
 import { averageRating, goodDays, ratingLinks, streak } from "@/lib/stats"
 
 const MIN_DAYS_FOR_LINKS = 14
@@ -24,24 +25,24 @@ async function StatsView() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Tendances</h1>
+      <h1 className="text-2xl font-semibold tracking-tight"><T fr="Tendances" en="Trends" /></h1>
 
       <section className="grid grid-cols-2 gap-2.5">
         <StatCard
           label={
             <>
               <Flame className="size-3.5 text-orange-400" aria-hidden="true" />
-              Série en cours
+              <T fr="Série en cours" en="Current streak" />
             </>
           }
-          value={`${logging.current} j`}
+          value={<>{logging.current} <T fr="j" en="d" /></>}
         />
-        <StatCard label="Meilleure série" value={`${logging.best} j`} />
+        <StatCard label={<T fr="Meilleure série" en="Best streak" />} value={<>{logging.best} <T fr="j" en="d" /></>} />
         <StatCard
-          label="Moyenne du mois"
+          label={<T fr="Moyenne du mois" en="Monthly average" />}
           value={
             <>
-              {monthAverage === null ? "—" : formatNumber(monthAverage)}
+              {monthAverage === null ? "—" : <LocalNumber value={monthAverage} />}
               {monthAverage !== null && (
                 <span className="size-3.5 rounded" style={{ background: MOODS[Math.round(monthAverage) - 1].color }} />
               )}
@@ -49,7 +50,7 @@ async function StatsView() {
           }
         />
         <StatCard
-          label={`Jours remplis en ${today.slice(0, 4)}`}
+          label={<T fr={`Jours remplis en ${today.slice(0, 4)}`} en={`Days logged in ${today.slice(0, 4)}`} />}
           value={
             <>
               {yearEntries.length}
@@ -61,7 +62,7 @@ async function StatsView() {
 
       {series.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-[13px] font-medium text-muted-foreground">Séries par critère</h2>
+          <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Séries par critère" en="Criterion streaks" /></h2>
           <div className="divide-y rounded-2xl border bg-card px-3.5">
             {series.map(({ criterion, current, best }) => (
               <div key={criterion.id} className="flex h-13 items-center justify-between gap-3">
@@ -70,7 +71,7 @@ async function StatsView() {
                   <span className="truncate">{goodLabel(criterion)}</span>
                 </span>
                 <span className="shrink-0 font-mono text-[13px]">
-                  {current} j <span className="text-muted-foreground">· record {best} j</span>
+                  {current} <T fr="j" en="d" /> <span className="text-muted-foreground">· <T fr="record" en="best" /> {best} <T fr="j" en="d" /></span>
                 </span>
               </div>
             ))}
@@ -79,15 +80,14 @@ async function StatsView() {
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium text-muted-foreground">Liens repérés</h2>
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Liens repérés" en="Patterns" /></h2>
         {entries.length < MIN_DAYS_FOR_LINKS ? (
           <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
-            Les liens entre tes critères et ta journée apparaissent après {MIN_DAYS_FOR_LINKS} jours remplis. Encore{" "}
-            {MIN_DAYS_FOR_LINKS - entries.length}.
+            <T fr={`Les liens apparaissent après ${MIN_DAYS_FOR_LINKS} jours remplis. Encore ${MIN_DAYS_FOR_LINKS - entries.length}.`} en={`Patterns appear after ${MIN_DAYS_FOR_LINKS} logged days. ${MIN_DAYS_FOR_LINKS - entries.length} to go.`} />
           </p>
         ) : links.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
-            Aucun lien net pour l&apos;instant. Continue à remplir tes journées.
+            <T fr="Aucun lien net pour l&apos;instant. Continue à remplir tes journées." en="No clear pattern yet. Keep logging your days." />
           </p>
         ) : (
           links.map((link) => {
@@ -95,15 +95,15 @@ async function StatsView() {
             return (
               <div key={link.criterion.id} className="flex flex-col gap-2.5 rounded-2xl border bg-card p-3.5">
                 <p className="text-[15px] leading-snug font-medium">
-                  {goodLabel(link.criterion)} : ta journée est notée{" "}
+                  {goodLabel(link.criterion)} : <T fr="ta journée est notée" en="your day is rated" />{" "}
                   <span className={better ? "font-mono text-emerald-400" : "font-mono text-rose-400"}>
                     {better ? "+" : "−"}
-                    {formatNumber(Math.abs(link.diff))}
+                    <LocalNumber value={Math.abs(link.diff)} />
                   </span>
                 </p>
                 <div className="grid grid-cols-[72px_minmax(0,1fr)_32px] items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
-                  <Bar label="Oui" value={link.withGood} color={link.criterion.color} />
-                  <Bar label="Non" value={link.withoutGood} color="#71717a" />
+                  <Bar label={<T fr="Objectif" en="Goal met" />} value={link.withGood} color={link.criterion.color} />
+                  <Bar label={<T fr="Sinon" en="Otherwise" />} value={link.withoutGood} color="#71717a" />
                 </div>
               </div>
             )
@@ -114,9 +114,9 @@ async function StatsView() {
   )
 }
 
-function goodLabel(criterion: Criterion): string {
+function goodLabel(criterion: Criterion): React.ReactNode {
   if (criterion.type === "scale") return `${criterion.name} ${criterion.inverted ? "≤ 2" : "≥ 4"}`
-  return criterion.inverted ? `Sans ${criterion.name.toLowerCase()}` : criterion.name
+  return criterion.inverted ? <T fr={`Sans ${criterion.name.toLowerCase()}`} en={`Without ${criterion.name.toLowerCase()}`} /> : criterion.name
 }
 
 function StatCard({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
@@ -128,14 +128,14 @@ function StatCard({ label, value }: { label: React.ReactNode; value: React.React
   )
 }
 
-function Bar({ label, value, color }: { label: string; value: number; color: string }) {
+function Bar({ label, value, color }: { label: React.ReactNode; value: number; color: string }) {
   return (
     <>
       <span>{label}</span>
       <span className="h-2 rounded bg-secondary">
         <span className="block h-2 rounded" style={{ width: `${(value / 5) * 100}%`, background: color }} />
       </span>
-      <span className="text-right font-mono text-foreground">{formatNumber(value)}</span>
+      <span className="text-right font-mono text-foreground"><LocalNumber value={value} /></span>
     </>
   )
 }

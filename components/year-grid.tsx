@@ -1,5 +1,7 @@
 "use client"
 
+import { useLocale } from "@/components/locale"
+import { MOOD_EN, type Translate, type Locale } from "@/lib/locale"
 import Link from "next/link"
 import { Fragment, useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -24,6 +26,7 @@ const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
 type Props = { year: number; today: string; criteria: Criterion[]; entries: DayEntry[] }
 
 export function YearGrid({ year, today, criteria, entries }: Props) {
+  const { t, locale } = useLocale()
   const [lens, setLens] = useState<Lens>("day")
   const byDay = useMemo(() => new Map(entries.map((e) => [e.day, e])), [entries])
   const criterion = criteria.find((c) => c.id === lens)
@@ -34,7 +37,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
     return values.length ? [Math.min(...values), Math.max(...values)] : undefined
   }, [criterion, entries])
 
-  const lenses = [{ id: "day", name: "Journée", color: `conic-gradient(${MOODS.map((m) => m.color).join(", ")})` }, ...criteria]
+  const lenses = [{ id: "day", name: t("Journée", "Day"), color: `conic-gradient(${MOODS.map((m) => m.color).join(", ")})` }, ...criteria]
   const currentYear = Number(today.slice(0, 4))
 
   return (
@@ -44,28 +47,28 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
         <div className="flex gap-1.5">
           <Link
             href={`/year?year=${year - 1}`}
-            aria-label="Année précédente"
-            className="flex size-9 items-center justify-center rounded-lg border hover:bg-secondary"
+            aria-label={t("Année précédente", "Previous year")}
+            className="flex size-11 items-center justify-center rounded-lg border hover:bg-secondary"
           >
             <ChevronLeft className="size-4" />
           </Link>
           {year < currentYear ? (
             <Link
               href={`/year?year=${year + 1}`}
-              aria-label="Année suivante"
-              className="flex size-9 items-center justify-center rounded-lg border hover:bg-secondary"
+              aria-label={t("Année suivante", "Next year")}
+              className="flex size-11 items-center justify-center rounded-lg border hover:bg-secondary"
             >
               <ChevronRight className="size-4" />
             </Link>
           ) : (
-            <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-lg border opacity-30">
+            <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-lg border opacity-30">
               <ChevronRight className="size-4" />
             </span>
           )}
         </div>
       </header>
 
-      <div role="tablist" aria-label="Vue" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+      <div role="tablist" aria-label={t("Vue", "View")} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
         {lenses.map((l) => {
           const selected = l.id === lens
           return (
@@ -87,7 +90,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
         })}
       </div>
 
-      <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries)}</p>
+      <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries, t, locale)}</p>
 
       <div className="flex flex-col gap-1.5">
         <div
@@ -131,7 +134,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
               key={month}
               href={isToday ? "/" : `/day/${day}`}
               prefetch={false}
-              aria-label={day}
+              aria-label={`${day} · ${lens === "day" ? entry?.rating ? t(MOODS[entry.rating - 1].label, MOOD_EN[entry.rating - 1]) : t("Non noté", "Not rated") : criterion ? valueOf(criterion, entry) ?? t("Vide", "Empty") : t("Vide", "Empty")}`}
               className="h-3.5 rounded-[3px] transition-transform hover:scale-125"
               style={style}
             />
@@ -142,15 +145,15 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
   }
 }
 
-const days = (n: number) => `${n} jour${n > 1 ? "s" : ""}`
+const days = (n: number, t: Translate) => t(`${n} jour${n > 1 ? "s" : ""}`, `${n} day${n !== 1 ? "s" : ""}`)
 
-function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry[]): string {
-  if (!entries.length) return "Aucun jour rempli cette année"
+function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry[], t: Translate, locale: Locale): string {
+  if (!entries.length) return t("Aucun jour rempli cette année", "No days logged this year")
   const percent = (n: number) => `${Math.round((n / entries.length) * 100)} %`
   if (lens === "day") {
     const ratings = entries.flatMap((e) => (e.rating ? [e.rating] : []))
-    const avg = ratings.length ? formatNumber(ratings.reduce((a, b) => a + b, 0) / ratings.length) : "—"
-    return `Moyenne ${avg} · ${days(entries.length)} rempli${entries.length > 1 ? "s" : ""}`
+    const avg = ratings.length ? formatNumber(ratings.reduce((a, b) => a + b, 0) / ratings.length, locale) : "—"
+    return t(`Moyenne ${avg} · ${days(entries.length, t)} rempli${entries.length > 1 ? "s" : ""}`, `Average ${avg} · ${days(entries.length, t)} logged`)
   }
   if (!criterion) return ""
   const values = entries.flatMap((e) => {
@@ -159,11 +162,11 @@ function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry
   })
   if (criterion.type === "boolean") {
     const good = entries.filter((e) => isGood(criterion, valueOf(criterion, e))).length
-    return `${days(good)} · ${percent(good)}`
+    return `${days(good, t)} · ${percent(good)}`
   }
-  if (!values.length) return "Pas encore de valeur"
-  const avg = formatNumber(values.reduce((a, b) => a + b, 0) / values.length)
-  return criterion.type === "scale" ? `Moyenne ${avg} / 5` : `Moyenne ${avg}${criterion.unit ? ` ${criterion.unit}` : ""}`
+  if (!values.length) return t("Pas encore de valeur", "No values yet")
+  const avg = formatNumber(values.reduce((a, b) => a + b, 0) / values.length, locale)
+  return `${t("Moyenne", "Average")} ${avg}${criterion.type === "scale" ? " / 5" : criterion.unit ? ` ${criterion.unit}` : ""}`
 }
 
 function Legend({
@@ -175,24 +178,25 @@ function Legend({
   criterion: Criterion | undefined
   numberRange: [number, number] | undefined
 }) {
+  const { t, locale } = useLocale()
   let items: { color: string; label: string }[] = []
-  if (lens === "day") items = MOODS.map((m) => ({ color: m.color, label: m.label }))
+  if (lens === "day") items = MOODS.map((m) => ({ color: m.color, label: t(m.label, MOOD_EN[m.value - 1]) }))
   else if (criterion?.type === "boolean")
     items = [
-      { color: criterion.color, label: criterion.inverted ? "Sans" : "Oui" },
-      { color: OFF_CELL, label: criterion.inverted ? "Avec" : "Non" },
+      { color: criterion.color, label: criterion.inverted ? t("Sans", "Without") : t("Oui", "Yes") },
+      { color: OFF_CELL, label: criterion.inverted ? t("Avec", "With") : t("Non", "No") },
     ]
   else if (criterion?.type === "scale")
     items = [1, 2, 3, 4, 5].map((n) => ({ color: shade(criterion.color, criterion.inverted ? 6 - n : n), label: String(n) }))
   else if (criterion && numberRange)
     items = [1, 3, 5].map((level, i) => ({
       color: shade(criterion.color, level),
-      label: formatNumber(numberRange[0] + ((numberRange[1] - numberRange[0]) * i) / 2),
+      label: formatNumber(numberRange[0] + ((numberRange[1] - numberRange[0]) * i) / 2, locale),
     }))
 
   return (
     <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 pt-0.5">
-      {[...items, { color: EMPTY_CELL, label: "Vide" }].map((item) => (
+      {[...items, { color: EMPTY_CELL, label: t("Vide", "Empty") }].map((item) => (
         <span key={item.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span className="size-3 rounded-[3px] shadow-[inset_0_0_0_1px_#27272a]" style={{ background: item.color }} />
           {item.label}

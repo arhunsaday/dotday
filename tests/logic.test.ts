@@ -85,3 +85,15 @@ describe("reminders", () => {
     expect(isReminderDue({ ...late, now: new Date("2026-12-20T23:45:00Z") })).toBe(true)
   })
 })
+
+
+describe("day boundary across DST", () => {
+  it("uses local 4 am on the spring transition", () => {
+    expect(dayInZone(new Date("2026-03-29T02:00:00Z"), "Europe/Paris")).toBe("2026-03-29")
+    expect(dayInZone(new Date("2026-03-29T01:59:00Z"), "Europe/Paris")).toBe("2026-03-28")
+  })
+  it("uses local 4 am on the autumn transition", () => {
+    expect(dayInZone(new Date("2026-10-25T02:59:00Z"), "Europe/Paris")).toBe("2026-10-24")
+    expect(dayInZone(new Date("2026-10-25T03:00:00Z"), "Europe/Paris")).toBe("2026-10-25")
+  })
+})

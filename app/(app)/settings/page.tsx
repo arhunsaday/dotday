@@ -1,3 +1,4 @@
+import { T, LanguageSelector } from "@/components/locale"
 import { Suspense } from "react"
 import { currentUser } from "@clerk/nextjs/server"
 import { SignOutButton } from "@clerk/nextjs"
@@ -14,20 +15,24 @@ async function SettingsView() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Réglages</h1>
+      <h1 className="text-2xl font-semibold tracking-tight"><T fr="Réglages" en="Settings" /></h1>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Langue" en="Language" /></h2>
+        <LanguageSelector />
+      </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium text-muted-foreground">Critères</h2>
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Critères" en="Criteria" /></h2>
         <CriteriaEditor criteria={criteria} />
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium text-muted-foreground">Rappel</h2>
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Rappel" en="Reminder" /></h2>
         <ReminderSettings enabled={settings.reminderEnabled} time={settings.reminderTime} />
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-medium text-muted-foreground">Compte</h2>
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Compte" en="Account" /></h2>
         <div className="divide-y rounded-2xl border bg-card">
           <div className="flex h-13 items-center gap-3 px-3.5">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase">
@@ -37,11 +42,11 @@ async function SettingsView() {
           </div>
           <a href="/api/export" download className="flex h-13 items-center gap-3 px-3.5 text-[15px] hover:bg-secondary/50">
             <Download className="size-4 text-muted-foreground" aria-hidden="true" />
-            Exporter en CSV
+            <T fr="Exporter en CSV" en="Export CSV" />
           </a>
           <SignOutButton redirectUrl="/sign-in">
             <button type="button" className="flex h-13 w-full items-center px-3.5 text-[15px] font-medium text-red-400">
-              Se déconnecter
+              <T fr="Se déconnecter" en="Sign out" />
             </button>
           </SignOutButton>
         </div>

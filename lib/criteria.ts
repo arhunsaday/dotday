@@ -1,3 +1,5 @@
+import type { Locale } from "./locale"
+
 export type CriterionType = "scale" | "boolean" | "number"
 
 export type Criterion = {
@@ -99,6 +101,6 @@ export function cellColor(
   return shade(criterion.color, level)
 }
 
-export function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ",")
+export function formatNumber(value: number, locale: Locale = "fr"): string {
+  return Number.isInteger(value) ? String(value) : locale === "fr" ? value.toFixed(1).replace(".", ",") : value.toFixed(1)
 }

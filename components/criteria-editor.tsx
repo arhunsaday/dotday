@@ -1,5 +1,7 @@
 "use client"
 
+import { useLocale } from "@/components/locale"
+
 import { useState, useTransition } from "react"
 import { ChevronDown, ChevronUp, Plus } from "lucide-react"
 import { toast } from "sonner"
@@ -9,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
+import { TYPE_EN } from "@/lib/locale"
 import { PALETTE, TYPE_LABELS, type Criterion, type CriterionType } from "@/lib/criteria"
 
 type Draft = {
@@ -32,6 +35,7 @@ const emptyDraft = (index: number): Draft => ({
 })
 
 export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
+  const { t } = useLocale()
   const [draft, setDraft] = useState<Draft | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -41,7 +45,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
         await action()
         done?.()
       } catch {
-        toast.error("Impossible d'enregistrer. Réessaie.")
+        toast.error(t("Impossible d'enregistrer. Réessaie.", "Could not save. Try again."))
       }
     })
   }
@@ -92,13 +96,13 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
               <span className="size-2 shrink-0 rounded-full" style={{ background: c.color }} />
               <span className="min-w-0 flex-1 truncate text-[15px]">{c.name}</span>
               <span className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-xs text-zinc-300">
-                {c.inverted ? "Inversé" : TYPE_LABELS[c.type]}
+                {c.inverted ? t("Inversé", "Inverted") : t(TYPE_LABELS[c.type], TYPE_EN[c.type])}
               </span>
             </button>
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Monter ${c.name}`}
+              aria-label={t(`Monter ${c.name}`, `Move ${c.name} up`)}
               disabled={index === 0 || pending}
               onClick={() => move(index, -1)}
             >
@@ -107,7 +111,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Descendre ${c.name}`}
+              aria-label={t(`Descendre ${c.name}`, `Move ${c.name} down`)}
               disabled={index === criteria.length - 1 || pending}
               onClick={() => move(index, 1)}
             >
@@ -121,7 +125,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
           className="flex h-13 w-full items-center gap-2.5 px-3.5 text-[15px] font-medium"
         >
           <Plus className="size-4" aria-hidden="true" />
-          Ajouter un critère
+          {t("Ajouter un critère", "Add a criterion")}
         </button>
       </div>
 
@@ -136,11 +140,11 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
               }}
             >
               <DialogHeader>
-                <DialogTitle>{draft.id ? "Modifier le critère" : "Nouveau critère"}</DialogTitle>
+                <DialogTitle>{draft.id ? t("Modifier le critère", "Edit criterion") : t("Nouveau critère", "New criterion")}</DialogTitle>
               </DialogHeader>
 
               <div className="flex flex-col gap-2">
-                <Label htmlFor="criterion-name">Nom</Label>
+                <Label htmlFor="criterion-name">{t("Nom", "Name")}</Label>
                 <Input
                   id="criterion-name"
                   required
@@ -153,7 +157,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
 
               {!draft.id && (
                 <fieldset className="flex flex-col gap-2">
-                  <legend className="mb-2 text-sm font-medium">Type</legend>
+                  <legend className="mb-2 text-sm font-medium">{"Type"}</legend>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(Object.keys(TYPE_LABELS) as CriterionType[]).map((type) => (
                       <button
@@ -166,7 +170,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
                           draft.type === type ? "border-foreground bg-foreground text-background" : "border-zinc-700",
                         )}
                       >
-                        {TYPE_LABELS[type]}
+                        {t(TYPE_LABELS[type], TYPE_EN[type])}
                       </button>
                     ))}
                   </div>
@@ -174,13 +178,13 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
               )}
 
               <fieldset>
-                <legend className="mb-2 text-sm font-medium">Couleur</legend>
+                <legend className="mb-2 text-sm font-medium">{t("Couleur", "Color")}</legend>
                 <div className="flex flex-wrap gap-2">
                   {PALETTE.map((color) => (
                     <button
                       key={color}
                       type="button"
-                      aria-label={`Couleur ${color}`}
+                      aria-label={t(`Couleur ${color}`, `Color ${color}`)}
                       aria-pressed={draft.color === color}
                       onClick={() => setDraft({ ...draft, color })}
                       className={cn(
@@ -195,7 +199,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
 
               {draft.type !== "number" ? (
                 <label className="flex items-center justify-between gap-3 text-sm font-medium">
-                  Inversé (moins, c&apos;est mieux)
+                  {t("Inversé (moins, c'est mieux)", "Inverted (less is better)")}
                   <input
                     type="checkbox"
                     checked={draft.inverted}
@@ -206,7 +210,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
               ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="criterion-unit">Unité</Label>
+                    <Label htmlFor="criterion-unit">{t("Unité", "Unit")}</Label>
                     <Input
                       id="criterion-unit"
                       maxLength={8}
@@ -217,7 +221,7 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
                     />
                   </div>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="criterion-step">Pas</Label>
+                    <Label htmlFor="criterion-step">{t("Pas", "Step")}</Label>
                     <Input
                       id="criterion-step"
                       inputMode="decimal"
@@ -238,11 +242,11 @@ export function CriteriaEditor({ criteria }: { criteria: Criterion[] }) {
                     disabled={pending}
                     onClick={() => run(() => archiveCriterion(draft.id!), () => setDraft(null))}
                   >
-                    Archiver
+                    {t("Archiver", "Archive")}
                   </Button>
                 )}
                 <Button type="submit" size="lg" disabled={pending || !draft.name.trim()}>
-                  Enregistrer
+                  {t("Enregistrer", "Save")}
                 </Button>
               </DialogFooter>
             </form>
