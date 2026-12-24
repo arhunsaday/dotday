@@ -1,5 +1,5 @@
 import { addDays } from "./day"
-import { isGood, valueOf, type Criterion, type DayEntry } from "./criteria"
+import { isNumeric, isGood, valueOf, type Criterion, type DayEntry } from "./criteria"
 
 export type Streak = { current: number; best: number }
 
@@ -41,7 +41,7 @@ const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length
 export function ratingLinks(entries: DayEntry[], criteria: Criterion[], minSamples = 5): RatingLink[] {
   const links: RatingLink[] = []
   for (const criterion of criteria) {
-    if (criterion.type === "number") continue
+    if (isNumeric(criterion.type)) continue
     const good: number[] = []
     const bad: number[] = []
     for (const entry of entries) {

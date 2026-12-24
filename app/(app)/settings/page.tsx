@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/skeletons"
 import { getContext, getCriteria } from "@/lib/data"
 
 async function SettingsView() {
-  const { userId, settings } = await getContext()
+  const { userId, settings, today } = await getContext()
   const [criteria, user] = await Promise.all([getCriteria(userId), currentUser()])
   const email = user?.primaryEmailAddress?.emailAddress
 
@@ -23,7 +23,7 @@ async function SettingsView() {
 
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Critères" en="Criteria" /></h2>
-        <CriteriaEditor criteria={criteria} />
+        <CriteriaEditor criteria={criteria} today={today} />
       </section>
 
       <section className="flex flex-col gap-2">

@@ -4,6 +4,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -15,7 +16,9 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-export const criterionType = pgEnum("criterion_type", ["scale", "boolean", "number"])
+import type { GoalVersion } from "../goals"
+
+export const criterionType = pgEnum("criterion_type", ["scale", "boolean", "number", "duration", "time"])
 
 export const userSettings = pgTable("user_settings", {
   userId: text("user_id").primaryKey(),
@@ -38,6 +41,7 @@ export const criteria = pgTable(
     unit: text("unit"),
     step: real("step").notNull().default(1),
     position: integer("position").notNull(),
+    goals: jsonb("goals").$type<GoalVersion[]>().notNull().default(sql`'[]'::jsonb`),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -7,11 +7,15 @@ import Link from "next/link"
 import { Fragment, useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { hasFlexibleHistory } from "@/lib/goals"
 import { dayKey, daysInMonth } from "@/lib/day"
 import {
   cellColor,
   EMPTY_CELL,
   formatNumber,
+  formatCriterionValue,
+  isNumeric,
+  REST_CELL,
   isGood,
   MOODS,
   OFF_CELL,
@@ -33,7 +37,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
   const criterion = criteria.find((c) => c.id === lens)
 
   const numberRange = useMemo<[number, number] | undefined>(() => {
-    if (criterion?.type !== "number") return undefined
+    if (!criterion || !isNumeric(criterion.type)) return undefined
     const values = entries.flatMap((e) => (e.values[criterion.id] === undefined ? [] : [e.values[criterion.id]]))
     return values.length ? [Math.min(...values), Math.max(...values)] : undefined
   }, [criterion, entries])
@@ -92,7 +96,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
         })}
       </div>
 
-      <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries, t, locale)}</p>
+      <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries, t, locale, today, year)}</p>
 
       <div className="flex flex-col gap-1.5">
         <div
@@ -136,7 +140,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
               key={month}
               href={isToday ? "/" : `/day/${day}`}
               prefetch={false}
-              aria-label={`${day} · ${lens === "day" ? entry?.rating ? t(MOODS[entry.rating - 1].label, MOOD_EN[entry.rating - 1]) : t("Non noté", "Not rated") : criterion ? valueOf(criterion, entry) ?? t("Vide", "Empty") : t("Vide", "Empty")}`}
+              aria-label={`${day} · ${lens === "day" ? entry?.rating ? t(MOODS[entry.rating - 1].label, MOOD_EN[entry.rating - 1]) : t("Non noté", "Not rated") : criterion ? (valueOf(criterion, entry) === undefined ? t("Vide", "Empty") : formatCriterionValue(criterion, valueOf(criterion, entry)!, locale)) : t("Vide", "Empty")}`}
               className="h-3.5 rounded-[3px] transition-transform hover:scale-125"
               style={style}
             />
@@ -149,7 +153,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
 
 const days = (n: number, t: Translate) => t(`${n} jour${n > 1 ? "s" : ""}`, `${n} day${n !== 1 ? "s" : ""}`)
 
-function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry[], t: Translate, locale: Locale): string {
+function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry[], t: Translate, locale: Locale, today: string, year: number): string {
   if (!entries.length) return t("Aucun jour rempli cette année", "No days logged this year")
   const percent = (n: number) => `${Math.round((n / entries.length) * 100)} %`
   if (lens === "day") {
@@ -164,10 +168,11 @@ function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry
   })
   if (criterion.type === "boolean") {
     const good = entries.filter((e) => isGood(criterion, valueOf(criterion, e))).length
-    return `${days(good, t)} · ${percent(good)}`
+    return hasFlexibleHistory(criterion, today < `${year}-12-31` ? today : `${year}-12-31`) ? days(good, t) : `${days(good, t)} · ${percent(good)}`
   }
   if (!values.length) return t("Pas encore de valeur", "No values yet")
-  const avg = formatNumber(values.reduce((a, b) => a + b, 0) / values.length, locale)
+  if (criterion.type === "time") return t("Dernière heure : ", "Latest time: ") + formatCriterionValue(criterion, values[values.length-1], locale)
+  const avg = formatCriterionValue(criterion, values.reduce((a, b) => a + b, 0) / values.length, locale)
   return `${t("Moyenne", "Average")} ${avg}${criterion.type === "scale" ? " / 5" : criterion.unit ? ` ${criterion.unit}` : ""}`
 }
 
@@ -187,13 +192,14 @@ function Legend({
     items = [
       { color: criterion.color, label: criterion.inverted ? t("Sans", "Without") : t("Oui", "Yes") },
       { color: OFF_CELL, label: criterion.inverted ? t("Avec", "With") : t("Non", "No") },
+      ...((criterion.goals??[]).some(g=>g.kind!=="daily") ? [{color:REST_CELL,label:t("Repos / flexible","Rest / flexible")}] : []),
     ]
   else if (criterion?.type === "scale")
     items = [1, 2, 3, 4, 5].map((n) => ({ color: shade(criterion.color, criterion.inverted ? 6 - n : n), label: String(n) }))
   else if (criterion && numberRange)
     items = [1, 3, 5].map((level, i) => ({
       color: shade(criterion.color, level),
-      label: formatNumber(numberRange[0] + ((numberRange[1] - numberRange[0]) * i) / 2, locale),
+      label: formatCriterionValue(criterion, numberRange[0] + ((numberRange[1] - numberRange[0]) * i) / 2, locale),
     }))
 
   return (

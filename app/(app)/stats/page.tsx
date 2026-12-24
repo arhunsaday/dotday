@@ -4,7 +4,8 @@ import { Flame } from "lucide-react"
 import { PageSkeleton } from "@/components/skeletons"
 import { getContext, getCriteria, getEntries } from "@/lib/data"
 import { addDays } from "@/lib/day"
-import { MOODS, type Criterion } from "@/lib/criteria"
+import { goalAt, goalProgress } from "@/lib/goals"
+import { MOODS, isNumeric, type Criterion } from "@/lib/criteria"
 import { averageRating, goodDays, ratingLinks, streak, weekdayRatings } from "@/lib/stats"
 
 const MIN_DAYS_FOR_LINKS = 14
@@ -19,8 +20,9 @@ async function StatsView() {
   const yearEntries = entries.filter((e) => e.day.slice(0, 4) === today.slice(0, 4))
   const dayOfYear = Math.round((Date.parse(today) - Date.parse(`${today.slice(0, 4)}-01-01`)) / 86_400_000) + 1
   const series = criteria
-    .filter((c) => c.type !== "number")
-    .map((c) => ({ criterion: c, ...streak(goodDays(entries, c), today) }))
+    .filter((c) => !isNumeric(c.type) && goalAt(c,today).kind==="daily")
+    .map((c) => {const version=(c.goals??[]).filter(g=>g.effectiveOn<=today).sort((a,b)=>b.effectiveOn.localeCompare(a.effectiveOn))[0]; return {criterion:c,...streak(goodDays(version ? entries.filter(e=>e.day>=version.effectiveOn) : entries,c),today)}})
+  const goals=criteria.flatMap(c=>{const progress=goalProgress(c,entries,today);return progress?[{criterion:c,...progress}]:[]})
   const links = ratingLinks(entries, criteria).slice(0, 3)
   const weekdays = weekdayRatings(entries, today)
 
@@ -83,6 +85,13 @@ async function StatsView() {
         </div>
       </section>
 
+      {goals.length>0&&<section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Objectifs de la semaine" en="Weekly goals"/></h2>
+        <div className="divide-y rounded-2xl border bg-card px-3.5">{goals.map(({criterion,done,target})=><div key={criterion.id} className="flex flex-col gap-2 py-3">
+          <div className="flex items-center justify-between gap-2 text-sm"><span>{criterion.name}</span><span className="font-mono">{done}/{target}</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full" style={{width:Math.min(100,done/target*100)+"%",background:criterion.color}}/></div>
+        </div>)}</div>
+      </section>}
       {series.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Séries par critère" en="Criterion streaks" /></h2>
@@ -125,7 +134,7 @@ async function StatsView() {
                   </span>
                 </p>
                 <div className="grid grid-cols-[72px_minmax(0,1fr)_32px] items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
-                  <Bar label={<T fr={`Objectif (${link.withCount})`} en={`Met (${link.withCount})`} />} value={link.withGood} color={link.criterion.color} />
+                  <Bar label={<T fr={`Positif (${link.withCount})`} en={`Positive (${link.withCount})`} />} value={link.withGood} color={link.criterion.color} />
                   <Bar label={<T fr={`Sinon (${link.withoutCount})`} en={`Other (${link.withoutCount})`} />} value={link.withoutGood} color="#71717a" />
                 </div>
                 <p className="text-[11px] text-muted-foreground"><T fr="Une association observée, pas nécessairement une cause." en="An observed association, not necessarily a cause." /></p>
