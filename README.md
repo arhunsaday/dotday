@@ -35,6 +35,8 @@ pnpm dev
 
 ## Langue et connexion Google
 
-- L'interface et la connexion Clerk sont disponibles en français et en anglais. La langue du navigateur est utilisée par défaut et peut être modifiée sur la connexion ou dans les réglages (préférence locale à l'appareil). Les noms de critères personnels, tags et notes ne sont pas traduits automatiquement.
+- L'interface et la connexion Clerk sont disponibles en français et en anglais. La langue du navigateur est utilisée par défaut et peut être modifiée dans les réglages (préférence locale à l'appareil). Les noms de critères personnels, tags et notes ne sont pas traduits automatiquement.
 - La connexion Google est gérée par le composant Clerk existant : aucun second système d'authentification ni migration des comptes. Dans l'instance Clerk de production de Dotday, activer Google dans **SSO connections**, en conservant la connexion actuelle. Pour la production, configurer un client OAuth Google de type Web application et les URL autorisées indiquées par Clerk, puis enregistrer ses identifiants dans Clerk (jamais dans ce dépôt). Voir [le guide officiel](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google). Vérifier que la connexion avec l'adresse e-mail existante retrouve le même compte avant de considérer la configuration terminée.
 - Sur iOS, supprimer l'ancien raccourci de l'écran d'accueil puis réinstaller via Safari si le système a mis en cache l'ancien visuel. L'icône Apple et celles du manifeste sont des PNG statiques, disponibles sans authentification.
+
+Les rappels utilisent le PushManager de la registration du service worker, avec gestion distincte des permissions, de la disponibilité et de l’abonnement par appareil. L’abonnement est demandé directement au clic, notamment pour iOS.
