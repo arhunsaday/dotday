@@ -1,117 +1,106 @@
 "use client"
 
 import { useState } from "react"
+import { Caveat } from "next/font/google"
 import Link from "next/link"
-import { ArrowRight, Check } from "lucide-react"
+import { ArrowUpRight, Check } from "lucide-react"
 import { Logo } from "@/components/logo"
 import { useLocale } from "@/components/locale"
-import { MOODS, EMPTY_CELL } from "@/lib/criteria"
+import { MOODS } from "@/lib/criteria"
 import { MOOD_EN } from "@/lib/locale"
+import styles from "./welcome.module.css"
 
-// One row per month in a fictional year. Zero marks a skipped day.
-const months = [
-  "2344045543342212344445543344554",
-  "4343223433445544055434344123",
-  "3445544355433432112344322344455",
-  "233404445454354455433212345544",
-  "4545455343443434522233434454554",
-  "322343444544533454454542334455",
-  "4555543445544455445443234445544",
-  "3443422344555543433454554433422",
-  "234404455334421233445434455443",
-  "344554434",
-  "",
-  "",
-]
+const hand = Caveat({ subsets: ["latin"], weight: "600" })
+const example = [3, 4, 5, 4, 2, 1, 3, 4, 4, 5, 3, 2, 4, 5, 4, 3, 5, 4, 4, 3, 2, 1, 3, 5]
 
 export function Welcome() {
-  const { locale, t } = useLocale()
+  const { t } = useLocale()
   const [rating, setRating] = useState(4)
-  const mood = MOODS[rating - 1]
-  const monthNames = t("Jan Fév Mar Avr Mai Juin Juil Aoû Sep Oct Nov Déc", "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split(" ")
+  const label = (index: number) => t(MOODS[index].label, MOOD_EN[index])
+  const steps = [
+    [t("Note ta journée", "Rate your day"), t("Choisis une couleur de 1 à 5. Ajoute une phrase et des tags pour te souvenir de ce qui a compté.", "Choose a color from 1 to 5. Add a sentence and tags to remember what mattered.")],
+    [t("Suis tes habitudes", "Track your habits"), t("Crée tes propres critères, comme tes heures de sommeil ou tes sorties à vélo. Fixe un objectif et active un rappel si tu le souhaites.", "Create your own criteria, like hours of sleep or bike rides. Set a goal and turn on a reminder if you like.")],
+    [t("Relis ton année", "Look back at your year"), t("Chaque case du calendrier correspond à une journée. Ouvre-la pour relire ta note ou explore les tendances pour voir ce qui accompagne tes bons jours.", "Each calendar square is a day. Open it to revisit your note or explore trends to see what your good days have in common.")],
+  ]
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] sm:px-10">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <Logo className="size-8" /> Dotday
-        </div>
-        <Link href="/sign-in" className="rounded-full border px-5 py-3 text-sm font-medium hover:bg-secondary">
-          {t("Se connecter", "Sign in")}
-        </Link>
-      </header>
-
-      <div className="grid items-center gap-12 py-14 lg:min-h-[72svh] lg:grid-cols-[.9fr_1.1fr] lg:py-24">
-        <section>
-          <h1 className="text-[clamp(3rem,8vw,5.25rem)] leading-[.99] font-medium tracking-[-.065em]">
-            {t("Une ", "One ")}<span style={{ color: mood.color }}>{t("couleur", "color")}</span>
-            <br />{t("par jour.", "a day.")}
-          </h1>
-          <p className="mt-6 max-w-sm text-lg leading-relaxed text-zinc-400">
-            {t("Choisis la couleur de ta journée. Ajoute quelques mots. Au fil des mois, ton année se dessine.", "Pick a color for today. Add a few words. Month by month, watch your year take shape.")}
-          </p>
-          <Link href="/sign-in" className="mt-8 inline-flex items-center gap-5 rounded-full bg-white px-6 py-4 font-medium text-black hover:bg-zinc-200">
-            {t("Créer mon journal", "Start my journal")} <ArrowRight size={18} />
-          </Link>
-        </section>
-
-        <figure className="w-full max-w-xl justify-self-center">
-          <figcaption className="mb-6 flex justify-between text-sm font-medium">
-            {t("Ton année en couleurs", "Your year in color")}
-            <span className="text-zinc-400">{t("Exemple", "Example")}</span>
-          </figcaption>
-          <div aria-hidden="true" className="grid grid-cols-[2rem_repeat(31,1fr)] items-center gap-[clamp(2px,.3vw,4px)]">
-            {months.map((days, month) => (
-              <div key={month} className="contents">
-                <span className="font-mono text-[10px] text-zinc-400">{monthNames[month]}</span>
-                {Array.from({ length: 31 }, (_, day) => {
-                  const active = month === 9 && day === days.length
-                  const color = active ? mood.color : MOODS[Number(days[day]) - 1]?.color
-                  return (
-                    <span key={day}
-                      className={active ? "aspect-square scale-125 rounded-[28%] ring-2 ring-white" : "aspect-square rounded-[28%]"}
-                      style={{
-                        background: color ?? EMPTY_CELL,
-                        opacity: day >= [31,28,31,30,31,30,31,31,30,31,30,31][month] ? 0 : 1,
-                      }}
-                    />
-                  )
-                })}
-              </div>
-            ))}
+    <main className={styles.paper}>
+      <div className="mx-auto max-w-6xl px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)] sm:px-12">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <Logo className="size-8 rounded-md bg-zinc-950 p-0.5" /> Dotday
           </div>
-          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
-            <p className="text-sm text-zinc-400" aria-live="polite">
-              {t("10 octobre", "October 10")} · <strong className="text-white">{locale === "fr" ? mood.label : MOOD_EN[rating - 1]}</strong>
+          <Link href="/sign-in" className="flex items-center gap-1 py-3 font-medium hover:underline">
+            {t("Connexion", "Sign in")} <ArrowUpRight size={17} />
+          </Link>
+        </header>
+
+        <div className="grid items-center gap-14 py-12 md:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-20 lg:py-24">
+          <section>
+            <h1 className={styles.headline}>
+              {t("Une ", "One ")}<em>{t("couleur", "color")}</em><br />{t("par jour.", "a day.")}
+            </h1>
+            <p className="mt-7 max-w-md text-base leading-relaxed text-stone-700 sm:text-lg">
+              {t("Dotday est un journal d’humeur. Chaque soir, choisis la couleur de ta journée et note tes habitudes. Au fil des semaines, découvre si tu te sens mieux les jours où tu bouges, dors plus ou vois tes amis.", "Dotday is a mood journal. Each evening, pick a color for your day and log your habits. Over time, see if you feel better on days you exercise, sleep longer or see friends.")}
             </p>
-            <div role="group" aria-label={t("Essaye une couleur", "Try a color")} className="flex">
-              {MOODS.map(({ color, value, label, ink }) => (
+            <Link href="/sign-in" className="mt-7 inline-flex rounded-full bg-stone-950 px-7 py-4 font-semibold text-white hover:bg-stone-700">
+              {t("Créer mon journal", "Start my journal")}
+            </Link>
+          </section>
+
+          <figure className="mx-auto w-full max-w-[26rem]">
+            <figcaption className={hand.className + " mb-4 flex items-center justify-between text-3xl"}>
+              {t("Mon mois de mars", "My March")}
+              <svg width="61" height="54" viewBox="0 0 61 54" fill="none" stroke="#dc9200" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+                <path d="M43 29C44 11 19 10 18 26S41 45 43 26M30 7l1-5M45 13l6-6M50 26l8-1M46 39l7 6M30 46v6M15 40l-6 7M10 26l-8 1M16 13l-6-6"/>
+              </svg>
+            </figcaption>
+            <div className={hand.className + " grid -rotate-2 grid-cols-7 gap-1.5 text-center sm:gap-2"} aria-hidden="true">
+              {t("LUN MAR MER JEU VEN SAM DIM", "MON TUE WED THU FRI SAT SUN").split(" ").map(day => <span key={day}>{day}</span>)}
+              {Array.from({ length: 31 }, (_, i) => {
+                const value = i === example.length ? rating : example[i]
+                return (
+                  <span key={i} className={styles.day} data-active={i === example.length}
+                    style={{ backgroundColor: value ? MOODS[value - 1].color : undefined }}>
+                    {i + 1}
+                  </span>
+                )
+              })}
+              <span className="col-span-4 flex items-center pl-[8%] gap-1 text-xl sm:text-2xl">
+                <svg width="42" height="50" viewBox="0 0 42 50" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M40 36Q12 36 7 3M1 14L7 3l11 9" />
+                </svg>
+                {t("aujourd’hui", "today")}
+              </span>
+            </div>
+            <p className="mt-6 text-center text-sm" aria-live="polite">
+              {t("Essaie une couleur pour le 25 mars", "Try a color for March 25")} · <b>{label(rating - 1)}</b>
+            </p>
+            <div role="group" aria-label={t("Exemple de journée", "Sample day")} className="mt-2 flex justify-center">
+              {MOODS.map(({ color, value, ink }) => (
                 <button key={value} type="button" aria-pressed={rating === value}
-                  aria-label={locale === "fr" ? label : MOOD_EN[value - 1]}
-                  onClick={() => setRating(value)}
-                  className="grid size-11 cursor-pointer place-items-center rounded-lg hover:bg-secondary">
-                  <span className="grid size-9 place-items-center rounded-[28%]" style={{ background: color }}>
-                    {rating === value && <Check size={18} color={ink} strokeWidth={3} />}
+                  aria-label={label(value - 1)} title={label(value - 1)} onClick={() => setRating(value)}
+                  className="grid size-12 place-items-center rounded-lg hover:bg-black/5">
+                  <span className="grid size-9 place-items-center rounded-xl font-semibold" style={{ background: color, color: ink }}>
+                    {rating === value ? <Check size={19} /> : value}
                   </span>
                 </button>
               ))}
             </div>
-          </div>
-        </figure>
-      </div>
+          </figure>
+        </div>
 
-      <section className="grid gap-8 border-t py-9 sm:grid-cols-3">
-        {[
-          [t("Tes critères", "Your criteria"), t("Heures de sommeil, sport, énergie… Choisis ce que tu veux suivre.", "Hours of sleep, exercise, energy… Choose what to track.")],
-          [t("Tes tendances", "Your trends"), t("Tes meilleures journées suivent-elles une bonne nuit ? Compare tes notes au fil du temps.", "Do your best days follow a good night’s sleep? Compare ratings over time.")],
-          [t("À ton rythme", "At your pace"), t("Active un rappel si tu le souhaites, ou reviens quand tu en as envie.", "Set an optional reminder or come back whenever you like.")],
-        ].map(([title, detail]) => (
-          <div key={title}>
-            <h2 className="font-medium">{title}</h2>
-            <p className="mt-2 max-w-xs text-sm leading-relaxed text-zinc-400">{detail}</p>
-          </div>
-        ))}
-      </section>
+        <section className="grid gap-8 border-t border-stone-300 pt-9 md:grid-cols-3">
+          {steps.map(([title, detail], i) => (
+            <div key={title}>
+              <h2 className="flex items-center gap-3 text-lg font-semibold tracking-tight">
+                <span className={hand.className + " text-2xl text-orange-800"}>0{i + 1}</span>{title}
+              </h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-stone-700">{detail}</p>
+            </div>
+          ))}
+        </section>
+      </div>
     </main>
   )
 }

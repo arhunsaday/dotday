@@ -1,6 +1,7 @@
 "use client"
 
 import { useLocale } from "@/components/locale"
+import { Logo } from "@/components/logo"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { CalendarDays, Grid3x3, SlidersHorizontal, TrendingUp } from "lucide-react"
@@ -22,9 +23,12 @@ export function NavBar({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label={t("Navigation", "Navigation")}
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:top-0 lg:bottom-auto lg:border-t-0 lg:border-b lg:pb-0"
     >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-4 px-2">
+      <div className="mx-auto grid h-16 max-w-md grid-cols-4 px-2 lg:flex lg:h-18 lg:max-w-5xl lg:items-center lg:gap-2 lg:px-10">
+        <Link href="/" className="mr-auto hidden items-center gap-2 text-xl font-semibold tracking-tight lg:flex">
+          <Logo className="size-7" /> Dotday
+        </Link>
         {ITEMS.map(({ href, fr, en, icon: Icon, match }) => {
           const active = pathname !== null && match(pathname)
           return (
@@ -33,13 +37,13 @@ export function NavBar({ pathname }: { pathname: string | null }) {
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors",
-                active && "font-semibold text-foreground",
+                "flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors lg:flex-row lg:gap-2 lg:rounded-xl lg:px-4 lg:py-3 lg:text-sm lg:hover:bg-secondary/60",
+                active && "font-semibold text-foreground lg:bg-secondary",
               )}
             >
               <span
                 className={cn(
-                  "flex h-7 w-13 items-center justify-center rounded-full transition-colors",
+                  "flex h-7 w-13 lg:size-auto items-center justify-center rounded-full transition-colors",
                   active && "bg-secondary",
                 )}
               >

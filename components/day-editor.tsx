@@ -181,8 +181,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   const goalEntries = [...weekEntries.filter(e=>e.day!==day), ...(hasEntry ? [{day,rating,note,tags,values}] : [])]
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex items-end justify-between gap-3">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+      <header className="lg:col-span-2 flex items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <div role="status" aria-live="polite"><StatusLine status={status} day={day} today={today} retry={() => void save({})} /></div>
@@ -227,7 +227,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         </div>
       </header>
 
-      <div className="grid grid-cols-7 gap-1" aria-label={t("Semaine", "Week")}>
+      <div className="grid grid-cols-7 gap-1 lg:col-span-2 lg:gap-3" aria-label={t("Semaine", "Week")}>
         {weekForDay(day).map(date => {
           const selected = date === day
           const mood = MOODS.find(m => m.value === (selected ? rating : weekEntries.find(e => e.day === date)?.rating))
@@ -279,7 +279,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       </section>
 
       {criteria.length > 0 && (
-        <section className="flex flex-col gap-2">
+        <section className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-3 lg:row-span-3">
           <h2 className="text-[13px] font-medium text-muted-foreground">{t("Critères", "Criteria")}</h2>
           <div className="divide-y rounded-2xl border bg-card">
             {criteria.map((criterion) => {
@@ -309,7 +309,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         </section>
       )}
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2 lg:col-start-1">
         <label htmlFor="note" className="text-[13px] font-medium text-muted-foreground">
           Note
         </label>
@@ -321,12 +321,12 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
           onChange={(e) => changeNote(e.target.value)}
           onBlur={flushNote}
           placeholder={t("Une note sur ta journée", "A note about your day")}
-          className="min-h-24 resize-y rounded-xl border bg-card px-3.5 py-3 text-base leading-relaxed outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-h-24 lg:min-h-36 resize-y rounded-xl border bg-card px-3.5 py-3 text-base leading-relaxed outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-ring"
         />
         <p className="text-right font-mono text-xs text-muted-foreground">{note.length}/280</p>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2 lg:col-start-1">
         <h2 className="text-[13px] font-medium text-muted-foreground">Tags</h2>
         <div className="flex flex-wrap gap-2">
           {allTags.map((tag) => {
@@ -350,7 +350,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         </div>
       </section>
 
-      {hasEntry && <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-red-400" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" aria-hidden="true" />{t("Supprimer cette journée", "Delete this day")}</button>}
+      {hasEntry && <button type="button" className="lg:col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-red-400" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" aria-hidden="true" />{t("Supprimer cette journée", "Delete this day")}</button>}
       <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open) }}>
         <DialogContent showCloseButton={!deleting}>
           <DialogHeader>
