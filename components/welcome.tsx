@@ -28,7 +28,7 @@ export function Welcome() {
       <div className="mx-auto max-w-6xl px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)] sm:px-12">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Logo className="size-8 rounded-md bg-zinc-950 p-0.5" /> Dotday
+            <Logo className="size-8 rounded-md p-0.5" /> Dotday
           </div>
           <Link href="/sign-in" className="flex items-center gap-1 py-3 font-medium hover:underline">
             {t("Connexion", "Sign in")} <ArrowUpRight size={17} />
