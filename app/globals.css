@@ -141,3 +141,30 @@
 @media (prefers-reduced-motion: reduce) {
   .dotday-loading { animation-duration: 1ms; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .day-fill { animation: day-fill 380ms ease-out; }
+  @keyframes day-fill {
+    0% { transform: scale(.55); }
+    45% { transform: scale(1.9); }
+    100% { transform: scale(1); }
+  }
+}
+
+html.light {
+  --background: #fcf8ee;
+  --foreground: #211c15;
+  --card: #fffdf8;
+  --popover: #fffdf8;
+  --muted-foreground: #685d51;
+  --muted: #f0ebdf;
+  --secondary: #eee7d9;
+  --accent: #f2ecdf;
+  --border: #ded6c6;
+  --input: #cec4b4;
+  --ring: #99511b;
+}
+
+.light .journal h1:not(.font-mono) {
+  font-family: Georgia, "Times New Roman", serif;
+}

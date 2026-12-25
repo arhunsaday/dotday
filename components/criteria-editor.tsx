@@ -113,7 +113,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
               <span className="size-2 shrink-0 rounded-full" style={{ background: c.color }} />
               <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-[15px]">{c.name}</span>
                 {latestGoal(c,today).kind!=="daily" && <span className="truncate text-[11px] text-muted-foreground">{latestGoal(c,today).kind==="weekly"? (latestGoal(c,today) as {kind:"weekly";count:number}).count+"× / "+t("sem.","wk"):t("Jours fixes","Fixed days")}</span>}</span>
-              <span className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-xs text-zinc-300">
+              <span className="shrink-0 rounded-md border border-input px-2 py-0.5 text-xs text-foreground/80">
                 {c.inverted ? t("Inversé", "Inverted") : t(TYPE_LABELS[c.type], TYPE_EN[c.type])}
               </span>
             </button>
@@ -197,7 +197,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                         onClick={() => setDraft({ ...draft, type, step: type === "number" ? draft.step : "1" })}
                         className={cn(
                           "h-10 rounded-lg border text-[13px] font-medium",
-                          draft.type === type ? "border-foreground bg-foreground text-background" : "border-zinc-700",
+                          draft.type === type ? "border-foreground bg-foreground text-background" : "border-input",
                         )}
                       >
                         {t(TYPE_LABELS[type], TYPE_EN[type])}

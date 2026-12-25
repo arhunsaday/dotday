@@ -1,5 +1,6 @@
 "use server"
 
+import { MAX_PHOTOS, isJournalPhoto } from "@/lib/photos"
 import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import { refresh } from "next/cache"
 import { z } from "zod"
@@ -17,6 +18,7 @@ const savePatch = z.object({
   day: daySchema,
   rating: z.number().int().min(1).max(5).nullable().optional(),
   note: z.string().max(280).optional(),
+  photos: z.array(z.string().refine(isJournalPhoto)).max(MAX_PHOTOS).optional(),
   tags: z.array(z.string().trim().toLowerCase().min(1).max(24)).max(20).optional(),
   values: z.record(z.uuid(), z.number().min(-1e6).max(1e6).nullable()).optional(),
 })
@@ -29,6 +31,7 @@ export async function saveDay(input: z.input<typeof savePatch>) {
   const fields = {
     ...(patch.rating !== undefined && { rating: patch.rating }),
     ...(patch.note !== undefined && { note: patch.note }),
+    ...(patch.photos !== undefined && { photos: patch.photos.length ? patch.photos : null }),
     ...(patch.tags !== undefined && { tags: [...new Set(patch.tags)] }),
   }
   const [entry] = await db

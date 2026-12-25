@@ -86,7 +86,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
               onClick={() => setLens(l.id)}
               className={cn(
                 "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
-                selected ? "border-foreground bg-foreground text-background" : "border-zinc-700 text-zinc-300",
+                selected ? "border-foreground bg-foreground text-background" : "border-input text-foreground/80",
               )}
             >
               <span className="size-2 rounded-full" style={{ background: l.color }} />
@@ -133,9 +133,10 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
           const day = dayKey(year, month, date)
           const entry = byDay.get(day)
           const isToday = day === today
+          const color = cellColor(lens, criteria, entry, numberRange)
           const style = {
-            background: cellColor(lens, criteria, entry, numberRange),
-            boxShadow: isToday ? "0 0 0 1.5px var(--background), 0 0 0 3px #fafafa" : entry ? undefined : "inset 0 0 0 1px #27272a",
+            background: color === EMPTY_CELL ? "var(--secondary)" : color,
+            boxShadow: isToday ? "0 0 0 1.5px var(--background), 0 0 0 3px var(--foreground)" : entry ? undefined : "inset 0 0 0 1px var(--border)",
           }
           if (day > today) return <span key={month} className="h-3.5 rounded-[3px] opacity-40" style={style} />
           return (
@@ -209,7 +210,7 @@ function Legend({
     <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 pt-0.5">
       {[...items, { color: EMPTY_CELL, label: t("Vide", "Empty") }].map((item) => (
         <span key={item.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="size-3 rounded-[3px] shadow-[inset_0_0_0_1px_#27272a]" style={{ background: item.color }} />
+          <span className="size-3 rounded-[3px] shadow-[inset_0_0_0_1px_#27272a]" style={{ background: item.color === EMPTY_CELL ? "var(--secondary)" : item.color }} />
           {item.label}
         </span>
       ))}
