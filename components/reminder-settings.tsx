@@ -173,9 +173,8 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
     })
   }
 
-  const message: Record<PushSupport, string> = {
+  const message: Record<Exclude<PushSupport, "ready">, string> = {
     checking: t("Vérification de cet appareil…", "Checking this device…"),
-    ready: subscribed ? t("Cet appareil est abonné.", "This device is subscribed.") : t("Active les notifications sur cet appareil.", "Enable notifications on this device."),
     install: t("Sur iPhone, ajoute Dotday à l’écran d’accueil via Safari, avec « Ouvrir comme app web », puis ouvre-le depuis cette icône.", "On iPhone, add Dotday to your Home Screen from Safari with Open as Web App, then open it from its icon."),
     unsupported: t("Les notifications web ne sont pas disponibles ici. Sur iOS, utilise l’app installée (iOS 16.4 ou plus récent).", "Web notifications aren't available here. On iOS, use the installed app (iOS 16.4 or newer)."),
     denied: t("Les notifications sont bloquées. Dans Réglages iOS → Notifications → Dotday, autorise-les, puis reviens ici.", "Notifications are blocked. Allow them in iOS Settings → Notifications → Dotday, then return here."),
@@ -193,16 +192,21 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
           <span className="size-6 rounded-full bg-zinc-50 shadow-sm" />
         </button>
       </div>
-      <div className="space-y-2 border-b px-3.5 pb-3">
-        <p role="status" className="text-[13px] leading-relaxed text-muted-foreground">{message[support]}</p>
-        {enabled && !subscribed && support === "ready" && <Button variant="outline" size="sm" onClick={activate} disabled={pending}>{t("Activer sur cet appareil", "Enable on this device")}</Button>}
-        {support !== "ready" && support !== "checking" && (
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => { setSupport("checking"); void check() }}>
-            <RefreshCw className="size-3.5" />{t("Vérifier à nouveau", "Check again")}
-          </Button>
-        )}
-      </div>
-      <div className={cn("flex min-h-14 items-center justify-between gap-3 px-3.5", !enabled && "opacity-40")}>
+      {support !== "ready" ? (
+        <div className="space-y-2 px-3.5 pb-3">
+          <p role="status" className="text-[13px] leading-relaxed text-muted-foreground">{message[support]}</p>
+          {support !== "checking" && (
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => { setSupport("checking"); void check() }}>
+              <RefreshCw className="size-3.5" />{t("Vérifier à nouveau", "Check again")}
+            </Button>
+          )}
+        </div>
+      ) : enabled && !subscribed && (
+        <div className="px-3.5 pb-3">
+          <Button variant="outline" size="sm" onClick={activate} disabled={pending}>{t("Activer sur cet appareil", "Enable on this device")}</Button>
+        </div>
+      )}
+      <div className={cn("flex min-h-14 border-t items-center justify-between gap-3 px-3.5", !enabled && "opacity-40")}>
         <label htmlFor="reminder-time" className="flex items-center gap-2.5 text-[15px]">
           <Clock className="size-4" aria-hidden="true" />
           {t("Heure", "Time")}
