@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react"
-import { Bell, RefreshCw } from "lucide-react"
+import { Bell, Clock, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 import { deletePushSubscription, savePushSubscription, sendTestNotification, updateReminder } from "@/app/actions"
 import { useLocale } from "@/components/locale"
@@ -184,7 +184,7 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
   }
 
   return (
-    <div className="divide-y rounded-2xl border bg-card">
+    <div className="rounded-2xl border bg-card">
       <div className="flex min-h-14 items-center justify-between gap-3 px-3.5">
         <span className="flex items-center gap-2.5 text-[15px]"><Bell className="size-4" aria-hidden="true" />{t("Rappel quotidien", "Daily reminder")}</span>
         <button type="button" role="switch" aria-checked={enabled} aria-label={t("Rappel quotidien", "Daily reminder")}
@@ -193,7 +193,7 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
           <span className="size-6 rounded-full bg-zinc-50 shadow-sm" />
         </button>
       </div>
-      <div className="space-y-2 px-3.5 py-3">
+      <div className="space-y-2 border-b px-3.5 pb-3">
         <p role="status" className="text-[13px] leading-relaxed text-muted-foreground">{message[support]}</p>
         {enabled && !subscribed && support === "ready" && <Button variant="outline" size="sm" onClick={activate} disabled={pending}>{t("Activer sur cet appareil", "Enable on this device")}</Button>}
         {support !== "ready" && support !== "checking" && (
@@ -203,7 +203,10 @@ export function ReminderSettings({ enabled: initialEnabled, time: initialTime }:
         )}
       </div>
       <div className={cn("flex min-h-14 items-center justify-between gap-3 px-3.5", !enabled && "opacity-40")}>
-        <label htmlFor="reminder-time" className="text-[15px]">{t("Heure", "Time")}</label>
+        <label htmlFor="reminder-time" className="flex items-center gap-2.5 text-[15px]">
+          <Clock className="size-4" aria-hidden="true" />
+          {t("Heure", "Time")}
+        </label>
         <div className="flex items-center gap-2">
           {enabled && <Button variant="ghost" size="sm" onClick={test} disabled={pending || support !== "ready" || !subscribed}>{t("Tester", "Test")}</Button>}
           <input id="reminder-time" type="time" step={900} value={time} disabled={!enabled || pending}

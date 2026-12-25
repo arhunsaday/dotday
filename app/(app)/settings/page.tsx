@@ -3,7 +3,7 @@ import { T, LanguageSelector } from "@/components/locale"
 import { Suspense } from "react"
 import { currentUser } from "@clerk/nextjs/server"
 import { SignOutButton } from "@clerk/nextjs"
-import { Download } from "lucide-react"
+import { Download, LogOut } from "lucide-react"
 import { CriteriaEditor } from "@/components/criteria-editor"
 import { ReminderSettings } from "@/components/reminder-settings"
 import { PageSkeleton } from "@/components/skeletons"
@@ -48,7 +48,8 @@ async function SettingsView() {
             <T fr="Exporter en CSV" en="Export CSV" />
           </a>
           <SignOutButton redirectUrl="/sign-in">
-            <button type="button" className="flex h-13 w-full items-center px-3.5 text-[15px] font-medium text-red-400">
+            <button type="button" className="flex h-13 w-full items-center gap-3 px-3.5 text-[15px] font-medium text-red-400">
+              <LogOut className="size-4" aria-hidden="true" />
               <T fr="Se déconnecter" en="Sign out" />
             </button>
           </SignOutButton>
