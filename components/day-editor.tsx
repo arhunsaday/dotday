@@ -352,6 +352,9 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         <p className="text-right font-mono text-xs text-muted-foreground">{note.length}/280</p>
       </section>
 
+      <DayPhotos key={photoReset} day={day} existing={entry !== null} disabled={deleting || deleteOpen}
+        onBusy={busy => { photoBusy.current = busy }} onChange={photos => save({photos})} />
+
       <section className="flex flex-col gap-2 lg:col-start-1">
         <h2 className="text-[13px] font-medium text-muted-foreground">Tags</h2>
         <div className="flex flex-wrap gap-2">
@@ -375,9 +378,6 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
           <TagAdder onAdd={(tag) => !tags.includes(tag) && toggleTag(tag)} />
         </div>
       </section>
-
-      <DayPhotos key={photoReset} day={day} existing={entry !== null} disabled={deleting || deleteOpen}
-        onBusy={busy => { photoBusy.current = busy }} onChange={photos => save({photos})} />
 
       {hasEntry && <button type="button" className="lg:col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-red-400" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" aria-hidden="true" />{t("Supprimer cette journée", "Delete this day")}</button>}
       <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open) }}>
