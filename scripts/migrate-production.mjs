@@ -9,9 +9,10 @@ if (process.env.VERCEL_ENV === "production") {
   try {
     const sql = neon(process.env.DATABASE_URL)
     const [row] = await sql`select
+      exists (select 1 from information_schema.columns where table_schema='public' and table_name='entries' and column_name='photos' and data_type='jsonb') as photos,
       exists (select 1 from information_schema.columns where table_schema='public' and table_name='criteria' and column_name='goals' and data_type='jsonb') as goals,
       ('duration' = any(enum_range(null::criterion_type)::text[]) and 'time' = any(enum_range(null::criterion_type)::text[])) as types`
-    if(!row?.goals || !row.types) throw new Error("Missing required schema")
+    if(!row?.goals || !row.types || !row.photos) throw new Error("Missing required schema")
     console.log("Dotday production schema verified")
   } catch {
     console.error("Dotday production schema verification failed; refusing promotion.")

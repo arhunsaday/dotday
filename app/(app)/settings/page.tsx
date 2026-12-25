@@ -1,3 +1,4 @@
+import { ThemeChoice } from "@/components/theme-choice"
 import { T, LanguageSelector } from "@/components/locale"
 import { Suspense } from "react"
 import { currentUser } from "@clerk/nextjs/server"
@@ -19,6 +20,8 @@ async function SettingsView() {
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Langue" en="Language" /></h2>
         <LanguageSelector />
+        <h2 className="mt-3 text-[13px] font-medium text-muted-foreground"><T fr="Apparence" en="Appearance" /></h2>
+        <ThemeChoice />
       </section>
 
       <section className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-2 lg:row-span-3">

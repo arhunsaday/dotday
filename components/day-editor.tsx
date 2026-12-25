@@ -1,5 +1,7 @@
 "use client"
 
+import { DayPhotos } from "./day-photos"
+import { swipeTarget } from "@/lib/swipe"
 import { useLocale } from "@/components/locale"
 
 import Link from "next/link"
@@ -44,6 +46,10 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   const [status, setStatus] = useState<Status>("idle")
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const photoBusy = useRef(false)
+  const [photoReset, setPhotoReset] = useState(0)
+  const [pulse, setPulse] = useState(false)
+  const touch = useRef<{x:number; y:number} | null>(null)
   const pending = useRef(0)
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -108,7 +114,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
         if(noteTimer.current) return false
         while(true){const current=queue.current;await current;if(current===queue.current)break}
-        return !failed.current && !noteTimer.current
+        return !photoBusy.current && !failed.current && !noteTimer.current
       })())
     }
     window.addEventListener(BEFORE_REFRESH,guard)
@@ -116,7 +122,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   },[])
   const navigating = useRef(false)
   async function navigateDay(target: string) {
-    if (!onDayNavigate || navigating.current || deleting) return
+    if (photoBusy.current || !onDayNavigate || navigating.current || deleting) return
     navigating.current = true
     try {
       flushNote()
@@ -137,7 +143,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   }
 
   async function removeEntry() {
-    if (deleting || navigating.current) return
+    if (photoBusy.current || deleting || navigating.current) return
     setDeleting(true)
     const hadPendingNote = noteTimer.current !== null
     try {
@@ -150,6 +156,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       await queue.current
       await deleteDay(day)
       failed.current = null
+      setPhotoReset(n => n + 1)
       setRating(null)
       setValues({})
       setTags([])
@@ -181,7 +188,24 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   const goalEntries = [...weekEntries.filter(e=>e.day!==day), ...(hasEntry ? [{day,rating,note,tags,values}] : [])]
 
   return (
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
+    <div
+      onTouchStart={event => {
+        touch.current = null
+        const point = event.touches[0]
+        if (event.touches.length !== 1 || point.clientX < 24 || point.clientX > window.innerWidth - 24 ||
+          (event.target as Element).closest("input,textarea,select,[role=dialog],[role=slider]")) return
+        touch.current = { x: point.clientX, y: point.clientY }
+      }}
+      onTouchCancel={() => { touch.current = null }}
+      onTouchEnd={event => {
+        const start = touch.current
+        touch.current = null
+        if (!start || event.touches.length || deleteOpen) return
+        const point = event.changedTouches[0]
+        const target = swipeTarget(day, today, point.clientX - start.x, point.clientY - start.y)
+        if (target) void navigateDay(target)
+      }}
+      className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
       <header className="lg:col-span-2 flex items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -232,8 +256,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
           const selected = date === day
           const mood = MOODS.find(m => m.value === (selected ? rating : weekEntries.find(e => e.day === date)?.rating))
           const weekday = new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
-          const content = <><span className="truncate text-[10px] capitalize">{weekday.replace(/\.$/, "")}</span><span className="font-mono text-sm font-semibold">{Number(date.slice(-2))}</span><span className="size-2 rounded-full" aria-hidden="true" style={{ backgroundColor: mood?.color ?? "#3f3f46" }} /></>
-          const classes = cn("flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent text-muted-foreground", selected ? "border-white/20 bg-secondary text-foreground" : "hover:bg-secondary/60")
+          const content = <><span className="truncate text-[10px] capitalize">{weekday.replace(/\.$/, "")}</span><span className="font-mono text-sm font-semibold">{Number(date.slice(-2))}</span><span className={cn("size-2 rounded-full",selected && pulse && mood && "day-fill")} onAnimationEnd={() => { if (selected) setPulse(false) }} aria-hidden="true" style={{ backgroundColor: mood?.color ?? "var(--border)" }} /></>
+          const classes = cn("flex min-h-[58px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-transparent text-muted-foreground", selected ? "border-foreground/20 bg-secondary text-foreground" : "hover:bg-secondary/60")
           const label = `${formatDay(date, intlLocale(locale))} · ${mood ? t(mood.label, MOOD_EN[mood.value - 1]) : t("Non noté", "Not rated")}`
           if (date > today) return <span key={date} className={cn(classes, "opacity-35")} aria-hidden="true">{content}</span>
           return <Link key={date} href={dayHref(date, today)} prefetch={false}
@@ -255,6 +279,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
                 aria-label={t(`Journée ${mood.label}`, `Day: ${MOOD_EN[mood.value - 1]}`)}
                 onClick={() => {
                   const next = selected ? null : mood.value
+                  setPulse(next !== null && rating === null)
+                  if (next !== null) navigator.vibrate?.(12)
                   setRating(next)
                   void save({ rating: next })
                 }}
@@ -279,7 +305,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       </section>
 
       {criteria.length > 0 && (
-        <section className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-3 lg:row-span-3">
+        <section className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-3 lg:row-span-4">
           <h2 className="text-[13px] font-medium text-muted-foreground">{t("Critères", "Criteria")}</h2>
           <div className="divide-y rounded-2xl border bg-card">
             {criteria.map((criterion) => {
@@ -339,7 +365,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
                 onClick={() => toggleTag(tag)}
                 className={cn(
                   "h-9 rounded-full border px-3 text-[13px] font-medium transition-colors",
-                  on ? "border-foreground bg-foreground text-background" : "text-zinc-300 hover:bg-secondary",
+                  on ? "border-foreground bg-foreground text-background" : "text-foreground/80 hover:bg-secondary",
                 )}
               >
                 #{tag}
@@ -350,12 +376,15 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         </div>
       </section>
 
+      <DayPhotos key={photoReset} day={day} existing={entry !== null} disabled={deleting || deleteOpen}
+        onBusy={busy => { photoBusy.current = busy }} onChange={photos => save({photos})} />
+
       {hasEntry && <button type="button" className="lg:col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm text-muted-foreground hover:text-red-400" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" aria-hidden="true" />{t("Supprimer cette journée", "Delete this day")}</button>}
       <Dialog open={deleteOpen} onOpenChange={open => { if (!deleting) setDeleteOpen(open) }}>
         <DialogContent showCloseButton={!deleting}>
           <DialogHeader>
             <DialogTitle>{t("Supprimer cette journée ?", "Delete this day?")}</DialogTitle>
-            <DialogDescription>{t("La note, les critères et les tags de cette date seront effacés de ton journal. Les autres journées ne changent pas.", "The rating, criteria, note and tags for this date will be removed. Other days remain unchanged.")}</DialogDescription>
+            <DialogDescription>{t("Les photos, la note, les critères et les tags de cette date seront effacés de ton journal. Les autres journées ne changent pas.", "The photos, rating, criteria, note and tags for this date will be removed. Other days remain unchanged.")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteOpen(false)}>{t("Annuler", "Cancel")}</Button>
@@ -491,7 +520,7 @@ function NumberControl({
         type="button"
         aria-label={t(`Moins de ${criterion.name}`, `Less ${criterion.name}`)}
         onClick={() => step(-1)}
-        className="flex size-10 items-center justify-center rounded-lg border border-zinc-700 hover:bg-secondary"
+        className="flex size-10 items-center justify-center rounded-lg border border-input hover:bg-secondary"
       >
         <Minus className="size-3.5" />
       </button>
@@ -513,7 +542,7 @@ function NumberControl({
         type="button"
         aria-label={t(`Plus de ${criterion.name}`, `More ${criterion.name}`)}
         onClick={() => step(1)}
-        className="flex size-10 items-center justify-center rounded-lg border border-zinc-700 hover:bg-secondary"
+        className="flex size-10 items-center justify-center rounded-lg border border-input hover:bg-secondary"
       >
         <Plus className="size-3.5" />
       </button>

@@ -1,6 +1,7 @@
 export type DayPatch = {
   rating?: number | null
   note?: string
+  photos?: string[]
   tags?: string[]
   values?: Record<string, number | null>
 }

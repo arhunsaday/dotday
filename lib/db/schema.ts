@@ -56,6 +56,7 @@ export const entries = pgTable(
     day: date("day").notNull(),
     rating: smallint("rating"),
     note: text("note").notNull().default(""),
+    photos: jsonb("photos").$type<string[]>(),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
