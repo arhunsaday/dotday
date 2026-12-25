@@ -3,7 +3,7 @@ import { T, LanguageSelector } from "@/components/locale"
 import { Suspense } from "react"
 import { currentUser } from "@clerk/nextjs/server"
 import { SignOutButton } from "@clerk/nextjs"
-import { Download, LogOut } from "lucide-react"
+import { Download, LogOut, User } from "lucide-react"
 import { CriteriaEditor } from "@/components/criteria-editor"
 import { ReminderSettings } from "@/components/reminder-settings"
 import { PageSkeleton } from "@/components/skeletons"
@@ -38,9 +38,7 @@ async function SettingsView() {
         <h2 className="text-[13px] font-medium text-muted-foreground"><T fr="Compte" en="Account" /></h2>
         <div className="divide-y rounded-2xl border bg-card">
           <div className="flex h-13 items-center gap-3 px-3.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase">
-              {(user?.firstName ?? email ?? "?").charAt(0)}
-            </span>
+            <User className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-[15px]">{email}</span>
           </div>
           <a href="/api/export" download className="flex h-13 items-center gap-3 px-3.5 text-[15px] hover:bg-secondary/50">
