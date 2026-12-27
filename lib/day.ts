@@ -10,7 +10,7 @@ export function isValidDay(day: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
 }
 
-function calendarDate(instant: Date, timeZone: string): string {
+export function calendarDate(instant: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
