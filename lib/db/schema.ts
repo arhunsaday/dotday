@@ -88,3 +88,10 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [index("push_subscriptions_user_idx").on(t.userId)],
 )
+
+// A single versioned document keeps manual ordering and edits atomic per account.
+export const sinceLists = pgTable("since_lists", {
+  userId: text("user_id").primaryKey(),
+  revision: integer("revision").notNull(),
+  data: jsonb("data").$type<import("../since").List>().notNull(),
+})
