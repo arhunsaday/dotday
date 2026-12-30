@@ -55,6 +55,7 @@ export const entries = pgTable(
     userId: text("user_id").notNull(),
     day: date("day").notNull(),
     rating: smallint("rating"),
+    city: text("city"),
     note: text("note").notNull().default(""),
     photos: jsonb("photos").$type<string[]>(),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),

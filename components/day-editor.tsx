@@ -1,5 +1,6 @@
 "use client"
 
+import { CityPicker } from "./city-picker"
 import { DayPhotos } from "./day-photos"
 import { swipeTarget } from "@/lib/swipe"
 import { useLocale } from "@/components/locale"
@@ -11,7 +12,7 @@ import { toast } from "sonner"
 import { deleteDay, saveDay } from "@/app/actions"
 import { cn } from "@/lib/utils"
 import { intlLocale, MOOD_EN } from "@/lib/locale"
-import { weekForDay, dayHref } from "@/lib/day-window"
+import { cityForDay, weekForDay, dayHref } from "@/lib/day-window"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { mergeDayPatch, type DayPatch } from "@/lib/day-patch"
@@ -42,6 +43,8 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
   const [rating, setRating] = useState(entry?.rating ?? null)
   const [values, setValues] = useState<Record<string, number>>(entry?.values ?? {})
   const [tags, setTags] = useState<string[]>(entry?.tags ?? [])
+  const [cityEdit, setCityEdit] = useState<string | null | undefined>(undefined)
+  const city = cityEdit === undefined ? cityForDay(weekEntries, day) : cityEdit
   const [note, setNote] = useState(entry?.note ?? "")
   const [status, setStatus] = useState<Status>("idle")
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -62,9 +65,10 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
     queue.current = queue.current.then(async () => {
       const merged = mergeDayPatch(failed.current ?? {}, patch)
       try {
-        await saveDay({ day, ...merged })
+        const savedCity = await saveDay({ day, ...merged })
         failed.current = null
-        onSaved?.(merged)
+        onSaved?.({ ...merged, city: savedCity })
+        if (pending.current === 1) setCityEdit(undefined)
       } catch {
         failed.current = merged
         toast.error(t("Impossible d'enregistrer. Réessaie.", "Could not save. Try again."))
@@ -161,6 +165,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       setValues({})
       setTags([])
       setNote("")
+      setCityEdit(undefined)
       setStatus("idle")
       onDeleted?.()
       setDeleteOpen(false)
@@ -206,7 +211,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         if (target) void navigateDay(target)
       }}
       className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8">
-      <header className="lg:col-span-2 flex items-end justify-between gap-3">
+      <header className="lg:col-span-2 flex flex-wrap items-end justify-between gap-x-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <div role="status" aria-live="polite"><StatusLine status={status} day={day} today={today} retry={() => void save({})} /></div>
@@ -249,6 +254,16 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
             </Link>
           )}
         </div>
+        <CityPicker
+          city={city}
+          inherited={!entry && cityEdit === undefined && Boolean(city)}
+          entries={weekEntries}
+          day={day}
+          onSave={value => {
+            setCityEdit(value)
+            void save({ city: value })
+          }}
+        />
       </header>
 
       <div className="grid grid-cols-7 gap-1 lg:col-span-2 lg:gap-3" aria-label={t("Semaine", "Week")}>
@@ -384,7 +399,7 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         <DialogContent showCloseButton={!deleting}>
           <DialogHeader>
             <DialogTitle>{t("Supprimer cette journée ?", "Delete this day?")}</DialogTitle>
-            <DialogDescription>{t("Les photos, la note, les critères et les tags de cette date seront effacés de ton journal. Les autres journées ne changent pas.", "The photos, rating, criteria, note and tags for this date will be removed. Other days remain unchanged.")}</DialogDescription>
+            <DialogDescription>{t("La ville, les photos, la note, les critères et les tags de cette date seront effacés de ton journal. Les autres journées ne changent pas.", "The city, photos, rating, criteria, note and tags for this date will be removed. Other days remain unchanged.")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteOpen(false)}>{t("Annuler", "Cancel")}</Button>

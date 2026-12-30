@@ -55,6 +55,7 @@ export async function getEntries(userId: string, from: string, to: string): Prom
   return db.select({
     day: entries.day,
     rating: entries.rating,
+    city: entries.city,
     note: entries.note,
     tags: entries.tags,
     values: sql<Record<string, number>>`coalesce(jsonb_object_agg(${entryValues.criterionId}, ${entryValues.value}) filter (where ${entryValues.criterionId} is not null), '{}'::jsonb)`,
