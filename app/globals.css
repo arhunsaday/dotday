@@ -166,6 +166,3 @@ html.light {
   --ring: #99511b;
 }
 
-html[data-typeface="nunito"] {
-  font-family: var(--font-nunito), sans-serif;
-}

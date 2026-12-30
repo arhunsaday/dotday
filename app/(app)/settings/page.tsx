@@ -1,4 +1,3 @@
-import { FontChoice } from "@/components/font-choice"
 import { ThemeChoice } from "@/components/theme-choice"
 import { T, LanguageSelector } from "@/components/locale"
 import { Suspense } from "react"
@@ -23,8 +22,6 @@ async function SettingsView() {
         <LanguageSelector />
         <h2 className="mt-3 text-[13px] font-medium text-muted-foreground"><T fr="Apparence" en="Appearance" /></h2>
         <ThemeChoice />
-        <h2 className="mt-3 text-[13px] font-medium text-muted-foreground"><T fr="Police" en="Font" /></h2>
-        <FontChoice />
       </section>
 
       <section className="flex min-w-0 flex-col gap-2 lg:col-start-2 lg:row-start-2 lg:row-span-3">
