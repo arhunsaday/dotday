@@ -29,6 +29,13 @@
       "when": 1798369958416,
       "tag": "0003_since_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798629447719,
+      "tag": "0004_day_city",
+      "breakpoints": true
     }
   ]
 }

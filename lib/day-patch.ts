@@ -1,5 +1,6 @@
 export type DayPatch = {
   rating?: number | null
+  city?: string | null
   note?: string
   photos?: string[]
   tags?: string[]

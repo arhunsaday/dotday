@@ -17,6 +17,7 @@ export type Criterion = {
 export type DayEntry = {
   day: string
   rating: number | null
+  city?: string | null
   note: string
   tags: string[]
   values: Record<string, number>

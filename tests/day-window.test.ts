@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applySavedPatch, dayFromPath, dayHref, dayWindow, lastValuesBefore, weekForDay, removeSavedDay } from "@/lib/day-window"
+import { cityForDay, applySavedPatch, dayFromPath, dayHref, dayWindow, lastValuesBefore, weekForDay, removeSavedDay } from "@/lib/day-window"
 import type { DayEntry } from "@/lib/criteria"
 
 const entry = (day: string, values: Record<string, number>): DayEntry => ({ day, rating: 3, values, note: "", tags: [] })
@@ -31,4 +31,23 @@ describe("nearby day window", () => {
 it("handles weeks spanning months and removes just one date", () => {
   expect(weekForDay("2027-01-01")).toEqual(["2026-12-28","2026-12-29","2026-12-30","2026-12-31","2027-01-01","2027-01-02","2027-01-03"])
   expect(removeSavedDay([entry("2026-12-20",{}),entry("2026-12-24",{})],"2026-12-24")).toEqual([entry("2026-12-20",{})])
+})
+
+describe("daily city", () => {
+  const previous = { ...entry("2026-12-31", {}), city: "Strasbourg" }
+  const day = "2027-01-01"
+  it("only suggests the immediately preceding calendar day across a year boundary", () => {
+    expect(cityForDay([previous], day)).toBe("Strasbourg")
+    expect(cityForDay([previous], "2027-01-02")).toBeNull()
+    expect(cityForDay([previous], "2026-12-30")).toBeNull()
+  })
+  it("preserves the saved city and respects clearing and existing blank entries", () => {
+    const saved = applySavedPatch([previous], day, { city: "Lyon" })
+    expect(cityForDay(applySavedPatch(saved, day, { note: "Hi" }), day)).toBe("Lyon")
+    const cleared = applySavedPatch(saved, day, { city: null })
+    expect(cityForDay(cleared, day)).toBeNull()
+    expect(cityForDay(cleared, "2027-01-02")).toBeNull()
+    expect(cityForDay([previous, entry(day, {})], day)).toBeNull()
+    expect(previous.city).toBe("Strasbourg")
+  })
 })

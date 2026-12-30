@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs"
 import { enUS, frFR } from "@clerk/localizations"
 import { PwaPrompts } from "./pwa-prompts"
 import { Toaster } from "@/components/ui/sonner"
+import { FontSync } from "./font-choice"
 import { LanguageSync, useLocale } from "@/components/locale"
 import { ThemeProvider, useTheme } from "next-themes"
 import { useEffect, type ReactNode } from "react"
@@ -45,6 +46,7 @@ function Providers({ children }: { children: ReactNode }) {
         },
       }}
     >
+      <FontSync />
       <LanguageSync />
       <PwaPrompts />
       {children}

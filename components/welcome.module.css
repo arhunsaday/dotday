@@ -1,4 +1,5 @@
 .paper {
+  --logo-neutral: #928676;
   min-height: 100dvh;
   color-scheme: light;
   color: #191712;
@@ -18,7 +19,9 @@
 }
 
 .headline {
-  font: normal clamp(2.85rem, 15vw, 5.9rem)/.99 Georgia, "Times New Roman", serif;
+  font-size: clamp(2.5rem, 13vw, 4.9rem);
+  font-weight: 600;
+  line-height: 1.03;
   letter-spacing: -.065em;
 }
 

@@ -39,6 +39,7 @@ export function applySavedPatch(previous: readonly DayEntry[], day: string, patc
   const entry = previous.find(e => e.day === day)
   const next: DayEntry = entry ? { ...entry, values: { ...entry.values } } : { day, rating: null, note: "", tags: [], values: {} }
   if (patch.rating !== undefined) next.rating = patch.rating
+  if (patch.city !== undefined) next.city = patch.city
   if (patch.note !== undefined) next.note = patch.note
   if (patch.tags !== undefined) next.tags = [...new Set(patch.tags)]
   for (const [id, value] of Object.entries(patch.values ?? {})) {
@@ -57,4 +58,12 @@ export function weekForDay(day: string) {
 
 export function removeSavedDay(entries: readonly DayEntry[], day: string) {
   return entries.filter(entry => entry.day !== day)
+}
+
+/** Only unsaved days inherit. A saved blank city is deliberate, including after clearing. */
+export function cityForDay(entries: readonly DayEntry[], day: string) {
+  const saved = entries.find(entry => entry.day === day)
+  if (saved) return saved.city ?? null
+  const yesterday = addDays(day, -1)
+  return entries.find(entry => entry.day === yesterday)?.city ?? null
 }

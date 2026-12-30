@@ -7,7 +7,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { criteria, entries, entryValues, pushSubscriptions, userSettings } from "@/lib/db/schema"
 import { getContext, requireUserId } from "@/lib/data"
-import { isValidDay } from "@/lib/day"
+import { addDays, isValidDay } from "@/lib/day"
 import { nextMonday, type Goal } from "@/lib/goals"
 import { PALETTE } from "@/lib/criteria"
 import { sendPush } from "@/lib/push"
@@ -17,6 +17,7 @@ const daySchema = z.string().refine(isValidDay)
 const savePatch = z.object({
   day: daySchema,
   rating: z.number().int().min(1).max(5).nullable().optional(),
+  city: z.string().trim().min(1).max(100).regex(/^[^\r\n]+$/).nullable().optional(),
   note: z.string().max(280).optional(),
   photos: z.array(z.string().refine(isJournalPhoto)).max(MAX_PHOTOS).optional(),
   tags: z.array(z.string().trim().toLowerCase().min(1).max(24)).max(20).optional(),
@@ -30,21 +31,28 @@ export async function saveDay(input: z.input<typeof savePatch>) {
 
   const fields = {
     ...(patch.rating !== undefined && { rating: patch.rating }),
+    ...(patch.city !== undefined && { city: patch.city }),
     ...(patch.note !== undefined && { note: patch.note }),
     ...(patch.photos !== undefined && { photos: patch.photos.length ? patch.photos : null }),
     ...(patch.tags !== undefined && { tags: [...new Set(patch.tags)] }),
   }
+  // Copy on INSERT only. Edits to another field never overwrite an existing
+  // location, including an explicit clear or a change from another device.
+  const inheritedCity = sql<string | null>`(
+    select ${entries.city} from ${entries}
+    where ${entries.userId} = ${userId} and ${entries.day} = ${addDays(patch.day, -1)}
+  )`
   const [entry] = await db
     .insert(entries)
-    .values({ userId, day: patch.day, ...fields })
+    .values({ userId, day: patch.day, city: inheritedCity, ...fields })
     .onConflictDoUpdate({
       target: [entries.userId, entries.day],
       set: { ...fields, updatedAt: sql`now()` },
     })
-    .returning({ id: entries.id })
+    .returning({ id: entries.id, city: entries.city })
 
   const values = Object.entries(patch.values ?? {})
-  if (!values.length) return
+  if (!values.length) return entry.city
 
   const owned = await db
     .select({ id: criteria.id, type: criteria.type })
@@ -74,6 +82,7 @@ export async function saveDay(input: z.input<typeof savePatch>) {
         .onConflictDoUpdate({ target: [entryValues.entryId, entryValues.criterionId], set: { value } })
     }
   }
+  return entry.city
 }
 
 /** Remove one authenticated user's day and its criterion values (FK cascade). */

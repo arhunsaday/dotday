@@ -152,6 +152,7 @@
 }
 
 html.light {
+  --logo-neutral: #928676;
   --background: #fcf8ee;
   --foreground: #211c15;
   --card: #fffdf8;
@@ -165,6 +166,6 @@ html.light {
   --ring: #99511b;
 }
 
-.light .journal h1:not(.font-mono) {
-  font-family: Georgia, "Times New Roman", serif;
+html[data-typeface="nunito"] {
+  font-family: var(--font-nunito), sans-serif;
 }
