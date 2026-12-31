@@ -4,7 +4,7 @@ import { YearShare } from "@/components/year-share"
 import { useLocale } from "@/components/locale"
 import { MOOD_EN, type Translate, type Locale } from "@/lib/locale"
 import Link from "next/link"
-import { Fragment, useMemo, useState } from "react"
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { hasFlexibleHistory } from "@/lib/goals"
@@ -33,6 +33,32 @@ type Props = { year: number; today: string; criteria: Criterion[]; entries: DayE
 export function YearGrid({ year, today, criteria, entries }: Props) {
   const { t, locale } = useLocale()
   const [lens, setLens] = useState<Lens>("day")
+  const scroller = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const row = scroller.current
+    if (!row) return
+
+    function fadeWidth(distance: number) {
+      return Math.min(32, Math.max(0, distance - 1)) + "px"
+    }
+
+    const update = () => {
+      const remaining = row.scrollWidth - row.clientWidth - row.scrollLeft
+      row.style.setProperty("--fade-left", fadeWidth(row.scrollLeft))
+      row.style.setProperty("--fade-right", fadeWidth(remaining))
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(row)
+    if (row.firstElementChild) observer.observe(row.firstElementChild)
+    row.addEventListener("scroll", update, { passive: true })
+    return () => {
+      observer.disconnect()
+      row.removeEventListener("scroll", update)
+    }
+  }, [])
+
   const byDay = useMemo(() => new Map(entries.map((e) => [e.day, e])), [entries])
   const criterion = criteria.find((c) => c.id === lens)
 
@@ -74,26 +100,34 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
         </div>
       </header>
 
-      <div role="tablist" aria-label={t("Vue", "View")} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
-        {lenses.map((l) => {
-          const selected = l.id === lens
-          return (
-            <button
-              key={l.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setLens(l.id)}
-              className={cn(
-                "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
-                selected ? "border-foreground bg-foreground text-background" : "border-input text-foreground/80",
-              )}
-            >
-              <span className="size-2 rounded-full" style={{ background: l.color }} />
-              {l.name}
-            </button>
-          )
-        })}
+      <div
+        ref={scroller}
+        className="-mx-4 overflow-x-auto scroll-px-4 [scrollbar-width:none]"
+        style={{
+          maskImage: "linear-gradient(to right, transparent, black var(--fade-left, 0px), black calc(100% - var(--fade-right, 0px)), transparent)",
+        }}
+      >
+        <div role="tablist" aria-label={t("Vue", "View")} className="flex w-max gap-1.5 px-4">
+          {lenses.map((l) => {
+            const selected = l.id === lens
+            return (
+              <button
+                key={l.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setLens(l.id)}
+                className={cn(
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors",
+                  selected ? "border-foreground bg-foreground text-background" : "border-input text-foreground/80",
+                )}
+              >
+                <span className="size-2 rounded-full" style={{ background: l.color }} />
+                {l.name}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <p className="font-mono text-[13px] text-muted-foreground">{summary(lens, criterion, entries, t, locale, today, year)}</p>
