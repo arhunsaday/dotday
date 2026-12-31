@@ -15,7 +15,7 @@ export async function GET() {
   const rows = entries.map((e) => [
     e.day,
     e.rating,
-    ...criteria.map((c) => {const value=valueOf(c,e);return value!==undefined&&(c.type==="duration"||c.type==="time")?formatCriterionValue(c,value,"en"):value}),
+    ...criteria.map((c) => {const value=valueOf(c,e);return value!==undefined&&(c.type==="duration"||c.type==="time"||c.type==="choice")?formatCriterionValue(c,value,"en"):value}),
     e.tags.join(" "),
     e.note,
     e.city && /^[=+@-]/.test(e.city) ? "'" + e.city : e.city,

@@ -35,4 +35,9 @@ describe("flexible goals",()=>{
    expect(isGood({...gym,type:"time"},0)).toBeNull()
  })
  it("presets use valid colors",()=>{expect(PRESETS.flatMap(g=>g.items).every(p=>PALETTE.includes(p.color))).toBe(true)})
+ it("treats a custom choice as neither numeric nor a yes/no habit",()=>{
+   const mood:Criterion={id:"mood",name:"Job",type:"choice",inverted:false,color:"#ef4444",unit:null,step:1,options:[{id:1,label:"Ok",color:"#ef4444"},{id:2,label:"Off",color:"#27272a"}]}
+   expect(isGood(mood,1)).toBeNull()
+   expect(cellColor("mood",[mood],{day:"2026-12-01",rating:3,note:"",tags:[],values:{mood:2}})).toBe("#27272a")
+ })
 })

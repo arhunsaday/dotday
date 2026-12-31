@@ -36,6 +36,13 @@
       "when": 1798629447719,
       "tag": "0004_day_city",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798760356506,
+      "tag": "0005_choice_criteria",
+      "breakpoints": true
     }
   ]
 }

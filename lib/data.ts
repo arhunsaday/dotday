@@ -45,6 +45,7 @@ export async function getCriteria(userId: string): Promise<Criterion[]> {
       unit: criteria.unit,
       step: criteria.step,
       goals: criteria.goals,
+      options: criteria.options,
     })
     .from(criteria)
     .where(and(eq(criteria.userId, userId), isNull(criteria.archivedAt)))

@@ -13,8 +13,9 @@ if (process.env.VERCEL_ENV === "production") {
       to_regclass('public.since_lists') is not null as since_lists,
       exists (select 1 from information_schema.columns where table_schema='public' and table_name='entries' and column_name='photos' and data_type='jsonb') as photos,
       exists (select 1 from information_schema.columns where table_schema='public' and table_name='criteria' and column_name='goals' and data_type='jsonb') as goals,
-      ('duration' = any(enum_range(null::criterion_type)::text[]) and 'time' = any(enum_range(null::criterion_type)::text[])) as types`
-    if(!row?.goals || !row.types || !row.photos || !row.since_lists || !row.city) throw new Error("Missing required schema")
+      exists (select 1 from information_schema.columns where table_schema='public' and table_name='criteria' and column_name='options' and data_type='jsonb') as options,
+      ('duration' = any(enum_range(null::criterion_type)::text[]) and 'time' = any(enum_range(null::criterion_type)::text[]) and 'choice' = any(enum_range(null::criterion_type)::text[])) as types`
+    if(!row?.goals || !row.options || !row.types || !row.photos || !row.since_lists || !row.city) throw new Error("Missing required schema")
     console.log("Dotday production schema verified")
   } catch {
     console.error("Dotday production schema verification failed; refusing promotion.")

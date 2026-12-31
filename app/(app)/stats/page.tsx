@@ -20,7 +20,7 @@ async function StatsView() {
   const yearEntries = entries.filter((e) => e.day.slice(0, 4) === today.slice(0, 4))
   const dayOfYear = Math.round((Date.parse(today) - Date.parse(`${today.slice(0, 4)}-01-01`)) / 86_400_000) + 1
   const series = criteria
-    .filter((c) => !isNumeric(c.type) && goalAt(c,today).kind==="daily")
+    .filter((c) => !isNumeric(c.type) && c.type !== "choice" && goalAt(c,today).kind==="daily")
     .map((c) => {const version=(c.goals??[]).filter(g=>g.effectiveOn<=today).sort((a,b)=>b.effectiveOn.localeCompare(a.effectiveOn))[0]; return {criterion:c,...streak(goodDays(version ? entries.filter(e=>e.day>=version.effectiveOn) : entries,c),today)}})
   const goals=criteria.flatMap(c=>{const progress=goalProgress(c,entries,today);return progress?[{criterion:c,...progress}]:[]})
   const links = ratingLinks(entries, criteria).slice(0, 3)
