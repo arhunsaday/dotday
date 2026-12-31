@@ -57,18 +57,15 @@ export async function makeYearPoster(data: YearPoster, locale: Locale, theme: Po
   }
 
   const logo = ["#e11d48","#f97316","#eab308","#22c55e","#06b6d4","#818cf8","#f472b6",dark?"#fafafa":"#3f3f46",dark?"#3f3f46":"#b9b6ad"]
-  logo.forEach((color, i) => box(85 + i % 3 * 19, 45 + Math.floor(i / 3) * 19, 15, 15, 4, color))
-  text("Dotday", 152, 83, 34, ink, 700)
-  text(t("UNE COULEUR PAR JOUR", "ONE COLOR A DAY"), 995, 81, 21, muted, 600, "right")
-  text(String(data.year), 82, 193, 108, ink, 700)
-  text(t("MON ANNÉE EN COULEURS", "MY YEAR IN PIXELS"), 995, 164, 23, muted, 600, "right")
-  text(t(`${data.count} jours notés`, `${data.count} rated days`), 995, 198, 29, ink, 600, "right")
+  logo.forEach((color, i) => box(85 + i % 3 * 19, 68 + Math.floor(i / 3) * 19, 15, 15, 4, color))
+  text("Dotday", 154, 107, 36, ink, 700)
+  text(String(data.year), 995, 121, 76, ink, 700, "right")
 
-  const left = 130, top = 255, cellW = 67, cellH = 26, gapX = 5, gapY = 4
+  const left = 136, top = 210, cellW = 67, cellH = 29, gapX = 5, gapY = 4
   const monthFormat = new Intl.DateTimeFormat(intlLocale(locale), { month: "short", timeZone: "UTC" })
   for (let month = 0; month < 12; month++) {
     text(monthFormat.format(new Date(Date.UTC(data.year, month, 1))).replace(/\.$/, "").toUpperCase(),
-      left + month * (cellW + gapX) + cellW / 2, top - 15, 20, muted, 600, "center")
+      left + month * (cellW + gapX) + cellW / 2, top - 18, 20, muted, 600, "center")
     for (let day = 1; day <= daysInMonth(data.year, month); day++) {
       const key = dayKey(data.year, month, day)
       const rating = data.ratings[key]
@@ -79,19 +76,14 @@ export async function makeYearPoster(data: YearPoster, locale: Locale, theme: Po
   for (const day of [1, 5, 10, 15, 20, 25, 30, 31]) {
     text(String(day), 111, top + (day - 1) * (cellH + gapY) + 22, 21, muted, 500, "right")
   }
-  const legendY = 1240
-  text(t("LES COULEURS", "THE COLORS"), 85, legendY, 20, muted, 600)
+  const legendY = 1280
   const moods = [...MOODS.map(m => ({ color: m.color, label: t(m.label, MOOD_EN[m.value - 1]) })), { color: empty, label: t("Vide", "Empty") }]
   moods.forEach((m, i) => {
-    const x = 85 + i * 155
-    box(x, legendY + 25, 27, 27, 6, m.color)
-    text(m.label, x + 36, legendY + 47, 21, ink, 500)
+    const x = 85 + (i + 0.5) * 910 / moods.length
+    box(x - 15, legendY, 30, 18, 5, m.color)
+    text(m.label, x, legendY + 50, 22, ink, 500, "center")
   })
-  ctx.strokeStyle = empty
-  ctx.lineWidth = 2
-  ctx.beginPath(); ctx.moveTo(85, 1330); ctx.lineTo(995, 1330); ctx.stroke()
-  text(t(`${data.year}, une journée à la fois.`, `${data.year}, one day at a time.`), 85, 1382, 26, muted, 500)
-  text("dotday.arhun.fr", 995, 1382, 24, muted, 500, "right")
+  text("dotday.arhun.fr", POSTER_WIDTH / 2, 1394, 21, muted, 500, "center")
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed")), "image/png")
