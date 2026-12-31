@@ -12,6 +12,25 @@ import { nextMonday, type Goal } from "@/lib/goals"
 import { PALETTE } from "@/lib/criteria"
 import { sendPush } from "@/lib/push"
 
+export async function renameTag(source: string, target: string) {
+  const userId = await requireUserId()
+  const name = z.string().trim().toLowerCase().min(1).max(24)
+  const from = name.parse(source)
+  const to = name.parse(target)
+  if (from === to) return
+
+  // Keep the first occurrence of each tag, including when merging two tags.
+  await db.update(entries).set({
+    tags: sql`array(
+      select label from unnest(array_replace(${entries.tags}, ${from}::text, ${to}::text))
+        with ordinality as renamed(label, pos)
+      group by label order by min(pos)
+    )`,
+    updatedAt: sql`now()`,
+  }).where(and(eq(entries.userId, userId), sql`${from}::text = any(${entries.tags})`))
+  refresh()
+}
+
 const daySchema = z.string().refine(isValidDay)
 
 const savePatch = z.object({

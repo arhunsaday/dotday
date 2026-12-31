@@ -283,7 +283,13 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                     variant="destructive"
                     size="lg"
                     disabled={pending}
-                    onClick={() => run(() => archiveCriterion(draft.id!), () => setDraft(null))}
+                    onClick={() => {
+                      if (!window.confirm(t(
+                        `Archiver « ${draft.name} » ? Les données déjà enregistrées seront conservées.`,
+                        `Archive “${draft.name}”? Previously logged data will be kept.`,
+                      ))) return
+                      run(() => archiveCriterion(draft.id!), () => setDraft(null))
+                    }}
                   >
                     {t("Archiver", "Archive")}
                   </Button>
