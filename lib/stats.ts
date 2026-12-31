@@ -41,7 +41,7 @@ const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length
 export function ratingLinks(entries: DayEntry[], criteria: Criterion[], minSamples = 5): RatingLink[] {
   const links: RatingLink[] = []
   for (const criterion of criteria) {
-    if (isNumeric(criterion.type)) continue
+    if (isNumeric(criterion.type) || criterion.type === "choice") continue
     const good: number[] = []
     const bad: number[] = []
     for (const entry of entries) {

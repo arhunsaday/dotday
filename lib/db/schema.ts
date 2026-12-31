@@ -17,8 +17,9 @@ import {
 } from "drizzle-orm/pg-core"
 
 import type { GoalVersion } from "../goals"
+import type { CriterionOption } from "../criteria"
 
-export const criterionType = pgEnum("criterion_type", ["scale", "boolean", "number", "duration", "time"])
+export const criterionType = pgEnum("criterion_type", ["scale", "boolean", "number", "duration", "time", "choice"])
 
 export const userSettings = pgTable("user_settings", {
   userId: text("user_id").primaryKey(),
@@ -42,6 +43,7 @@ export const criteria = pgTable(
     step: real("step").notNull().default(1),
     position: integer("position").notNull(),
     goals: jsonb("goals").$type<GoalVersion[]>().notNull().default(sql`'[]'::jsonb`),
+    options: jsonb("options").$type<CriterionOption[]>().notNull().default(sql`'[]'::jsonb`),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

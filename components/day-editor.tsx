@@ -352,10 +352,11 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
               const progress=goalProgress(criterion,goalEntries,day)
               const rest=isRestDay(criterion,day)
               const goal=goalAt(criterion,day)
-              return <div key={criterion.id} className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2">
+              const choice = criterion.type === "choice"
+              return <div key={criterion.id} className={cn("flex gap-3 px-3.5 py-2", choice ? "min-h-14 flex-col py-3" : "min-h-14 items-center justify-between")}>
                 <div className="flex min-w-0 flex-col gap-1">
                 <span className="flex min-w-0 items-center gap-2.5 text-[15px]">
-                  <span className="size-2 shrink-0 rounded-full" style={{ background: criterion.color }} />
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: choice && criterion.options?.length ? `conic-gradient(${criterion.options.map((option) => option.color).join(", ")})` : criterion.color }} />
                   <span className="truncate">{criterion.name}</span>
                   {criterion.inverted && (
                     <span className="shrink-0 rounded-md border px-1.5 text-[11px] text-muted-foreground">{t("inversé", "inverted")}</span>
@@ -500,6 +501,33 @@ function CriterionControl({
   onChange: (value: number | null) => void
 }) {
   const { t } = useLocale()
+  if (criterion.type === "choice") {
+    const options = criterion.options ?? []
+    return (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={criterion.name}>
+        {options.map((option) => {
+          const selected = value === option.id
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={selected}
+              aria-label={option.label}
+              onClick={() => onChange(selected ? null : option.id)}
+              className={cn(
+                "flex min-h-10 max-w-full items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium",
+                selected ? "border-foreground bg-foreground text-background" : "border-input text-foreground/80 hover:bg-secondary",
+              )}
+            >
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: option.color }} />
+              <span className="truncate">{option.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+
   if (criterion.type === "boolean") {
     const on = value === 1
     return (

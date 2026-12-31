@@ -9,7 +9,7 @@ import { criteria, entries, entryValues, pushSubscriptions, userSettings } from 
 import { getContext, requireUserId } from "@/lib/data"
 import { addDays, isValidDay } from "@/lib/day"
 import { nextMonday, type Goal } from "@/lib/goals"
-import { PALETTE } from "@/lib/criteria"
+import { MAX_CHOICE_OPTIONS, MAX_OPTION_LABEL, MIN_CHOICE_OPTIONS, PALETTE, type CriterionOption } from "@/lib/criteria"
 import { sendPush } from "@/lib/push"
 
 export async function renameTag(source: string, target: string) {
@@ -74,7 +74,7 @@ export async function saveDay(input: z.input<typeof savePatch>) {
   if (!values.length) return entry.city
 
   const owned = await db
-    .select({ id: criteria.id, type: criteria.type })
+    .select({ id: criteria.id, type: criteria.type, options: criteria.options })
     .from(criteria)
     .where(
       and(
@@ -85,11 +85,13 @@ export async function saveDay(input: z.input<typeof savePatch>) {
         ),
       ),
     )
-  const ownedTypes = new Map(owned.map((c) => [c.id, c.type]))
+  const ownedById = new Map(owned.map((c) => [c.id, c]))
   for (const [criterionId, value] of values) {
-    const type = ownedTypes.get(criterionId)
-    if (!type) continue
+    const criterion = ownedById.get(criterionId)
+    if (!criterion) continue
+    const type = criterion.type
     if (value !== null && ((type === "time" && (!Number.isInteger(value) || value < 0 || value > 1439)) || (type === "duration" && (!Number.isInteger(value) || value < 0 || value > 1440)))) continue
+    if (value !== null && type === "choice" && (!Number.isInteger(value) || !criterion.options.some((option) => option.id === value))) continue
     if (value === null) {
       await db
         .delete(entryValues)
@@ -118,6 +120,20 @@ const goalSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("weekly"), count: z.number().int().min(1).max(7) }),
 ])
 
+const optionSchema = z.object({
+  id: z.number().int().positive().max(1000),
+  label: z.string().trim().min(1).max(MAX_OPTION_LABEL),
+  color: z.string().refine((c) => PALETTE.includes(c)),
+})
+
+const optionsSchema = z.array(optionSchema).min(MIN_CHOICE_OPTIONS).max(MAX_CHOICE_OPTIONS).superRefine((options, ctx) => {
+  const ids = new Set<number>()
+  for (const option of options) {
+    if (ids.has(option.id)) ctx.addIssue({ code: "custom", message: "Duplicate option" })
+    ids.add(option.id)
+  }
+})
+
 const criterionFields = z.object({
   name: z.string().trim().min(1).max(40),
   color: z.string().refine((c) => PALETTE.includes(c)),
@@ -125,34 +141,59 @@ const criterionFields = z.object({
   unit: z.string().trim().max(8).nullable(),
   step: z.number().positive().max(1000),
   goal: goalSchema.optional(),
+  options: optionsSchema.optional(),
 })
+
+function choiceOptions(type: string, options: CriterionOption[] | undefined): CriterionOption[] {
+  if (type !== "choice") return []
+  return optionsSchema.parse(options)
+}
 
 function goalVersion(goal: Goal, today: string) { return { ...goal, effectiveOn: nextMonday(today) } }
 
 export async function createCriterion(input: z.input<typeof criterionFields> & { type: string }) {
   const { userId, today } = await getContext()
-  const { goal, ...fields } = criterionFields.parse(input)
-  const type = z.enum(["scale", "boolean", "number", "duration", "time"]).parse(input.type)
+  const { goal, options, ...fields } = criterionFields.parse(input)
+  const type = z.enum(["scale", "boolean", "number", "duration", "time", "choice"]).parse(input.type)
   const [{ max }] = await db
     .select({ max: sql<number>`coalesce(max(${criteria.position}), -1)` })
     .from(criteria)
     .where(eq(criteria.userId, userId))
-  await db.insert(criteria).values({ ...fields, type, userId, position: Number(max) + 1, goals: type === "boolean" && goal && goal.kind !== "daily" ? [goalVersion(goal, today)] : [] })
+  const choice = choiceOptions(type, options)
+  await db.insert(criteria).values({
+    ...fields,
+    color: type === "choice" ? choice[0].color : fields.color,
+    type,
+    userId,
+    position: Number(max) + 1,
+    goals: type === "boolean" && goal && goal.kind !== "daily" ? [goalVersion(goal, today)] : [],
+    options: choice,
+  })
   refresh()
 }
 
 export async function updateCriterion(id: string, input: z.input<typeof criterionFields>) {
   const { userId, today } = await getContext()
-  const { goal, ...fields } = criterionFields.parse(input)
+  const { goal, options, ...fields } = criterionFields.parse(input)
   const idValue = z.uuid().parse(id)
+  const [existing] = await db
+    .select({ type: criteria.type })
+    .from(criteria)
+    .where(and(eq(criteria.id, idValue), eq(criteria.userId, userId), isNull(criteria.archivedAt)))
+  if (!existing) return
+  const choice = existing.type === "choice" ? choiceOptions("choice", options) : undefined
+  const next = {
+    ...fields,
+    ...(choice && { color: choice[0].color, options: choice }),
+  }
   if (goal) {
     // Replace only the upcoming version; all prior versions stay immutable.
     const version = goalVersion(goal, today)
     const serialized = JSON.stringify([version])
-    await db.update(criteria).set({ ...fields, goals: sql`coalesce((select jsonb_agg(g) from jsonb_array_elements(${criteria.goals}) g where g->>'effectiveOn' < ${version.effectiveOn}), '[]'::jsonb) || ${serialized}::jsonb` })
+    await db.update(criteria).set({ ...next, goals: sql`coalesce((select jsonb_agg(g) from jsonb_array_elements(${criteria.goals}) g where g->>'effectiveOn' < ${version.effectiveOn}), '[]'::jsonb) || ${serialized}::jsonb` })
       .where(and(eq(criteria.id, idValue), eq(criteria.userId, userId), eq(criteria.type, "boolean"), isNull(criteria.archivedAt)))
   } else {
-    await db.update(criteria).set(fields).where(and(eq(criteria.id, idValue), eq(criteria.userId, userId), isNull(criteria.archivedAt)))
+    await db.update(criteria).set(next).where(and(eq(criteria.id, idValue), eq(criteria.userId, userId), isNull(criteria.archivedAt)))
   }
   refresh()
 }

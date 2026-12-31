@@ -17,6 +17,7 @@ import {
   isNumeric,
   REST_CELL,
   isGood,
+  optionOf,
   MOODS,
   OFF_CELL,
   shade,
@@ -68,7 +69,10 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
     return values.length ? [Math.min(...values), Math.max(...values)] : undefined
   }, [criterion, entries])
 
-  const lenses = [{ id: "day", name: t("Journée", "Day"), color: `conic-gradient(${MOODS.map((m) => m.color).join(", ")})` }, ...criteria]
+  const lenses = [{ id: "day", name: t("Journée", "Day"), color: `conic-gradient(${MOODS.map((m) => m.color).join(", ")})` }, ...criteria.map((c) => ({
+    ...c,
+    color: c.type === "choice" && c.options?.length ? `conic-gradient(${c.options.map((option) => option.color).join(", ")})` : c.color,
+  }))]
   const currentYear = Number(today.slice(0, 4))
 
   return (
@@ -170,7 +174,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
           const color = cellColor(lens, criteria, entry, numberRange)
           const style = {
             background: color === EMPTY_CELL ? "var(--secondary)" : color,
-            boxShadow: isToday ? "0 0 0 1.5px var(--background), 0 0 0 3px var(--foreground)" : entry ? undefined : "inset 0 0 0 1px var(--border)",
+            boxShadow: isToday ? "0 0 0 1.5px var(--background), 0 0 0 3px var(--foreground)" : entry && color !== EMPTY_CELL ? "inset 0 0 0 1px color-mix(in oklab, var(--foreground) 28%, transparent)" : "inset 0 0 0 1px var(--border)",
           }
           if (day > today) return <span key={month} className="h-3.5 rounded-[3px] opacity-40" style={style} />
           return (
@@ -178,7 +182,7 @@ export function YearGrid({ year, today, criteria, entries }: Props) {
               key={month}
               href={isToday ? "/" : `/day/${day}`}
               prefetch={false}
-              aria-label={`${day} · ${lens === "day" ? entry?.rating ? t(MOODS[entry.rating - 1].label, MOOD_EN[entry.rating - 1]) : t("Non noté", "Not rated") : criterion ? (valueOf(criterion, entry) === undefined ? t("Vide", "Empty") : formatCriterionValue(criterion, valueOf(criterion, entry)!, locale)) : t("Vide", "Empty")}`}
+              aria-label={`${day} · ${lens === "day" ? entry?.rating ? t(MOODS[entry.rating - 1].label, MOOD_EN[entry.rating - 1]) : t("Non noté", "Not rated") : criterion ? (valueOf(criterion, entry) === undefined || (criterion.type === "choice" && !formatCriterionValue(criterion, valueOf(criterion, entry)!, locale)) ? t("Vide", "Empty") : formatCriterionValue(criterion, valueOf(criterion, entry)!, locale)) : t("Vide", "Empty")}`}
               className="h-3.5 rounded-[3px] transition-transform hover:scale-125"
               style={style}
             />
@@ -208,6 +212,10 @@ function summary(lens: Lens, criterion: Criterion | undefined, entries: DayEntry
     const good = entries.filter((e) => isGood(criterion, valueOf(criterion, e))).length
     return hasFlexibleHistory(criterion, today < `${year}-12-31` ? today : `${year}-12-31`) ? days(good, t) : `${days(good, t)} · ${percent(good)}`
   }
+  if (criterion.type === "choice") {
+    const filled = entries.filter((e) => valueOf(criterion, e) !== undefined && optionOf(criterion, valueOf(criterion, e))).length
+    return filled ? days(filled, t) : t("Pas encore de valeur", "No values yet")
+  }
   if (!values.length) return t("Pas encore de valeur", "No values yet")
   if (criterion.type === "time") return t("Dernière heure : ", "Latest time: ") + formatCriterionValue(criterion, values[values.length-1], locale)
   const avg = formatCriterionValue(criterion, values.reduce((a, b) => a + b, 0) / values.length, locale)
@@ -226,6 +234,8 @@ function Legend({
   const { t, locale } = useLocale()
   let items: { color: string; label: string }[] = []
   if (lens === "day") items = MOODS.map((m) => ({ color: m.color, label: t(m.label, MOOD_EN[m.value - 1]) }))
+  else if (criterion?.type === "choice")
+    items = (criterion.options ?? []).map((option) => ({ color: option.color, label: option.label }))
   else if (criterion?.type === "boolean")
     items = [
       { color: criterion.color, label: criterion.inverted ? t("Sans", "Without") : t("Oui", "Yes") },
@@ -244,7 +254,7 @@ function Legend({
     <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 pt-0.5">
       {[...items, { color: EMPTY_CELL, label: t("Vide", "Empty") }].map((item) => (
         <span key={item.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="size-3 rounded-[3px] shadow-[inset_0_0_0_1px_#27272a]" style={{ background: item.color === EMPTY_CELL ? "var(--secondary)" : item.color }} />
+          <span className="size-3 rounded-[3px] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_28%,transparent)]" style={{ background: item.color === EMPTY_CELL ? "var(--secondary)" : item.color }} />
           {item.label}
         </span>
       ))}

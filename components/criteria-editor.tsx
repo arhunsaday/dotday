@@ -15,7 +15,7 @@ import { BEFORE_REFRESH, type RefreshGuard } from "@/lib/pwa-refresh"
 import { PRESETS } from "@/lib/criterion-presets"
 import { DAILY, latestGoal, nextMonday, type Goal } from "@/lib/goals"
 import { TYPE_EN } from "@/lib/locale"
-import { PALETTE, TYPE_LABELS, type Criterion, type CriterionType } from "@/lib/criteria"
+import { MAX_CHOICE_OPTIONS, MAX_OPTION_LABEL, MIN_CHOICE_OPTIONS, PALETTE, TYPE_LABELS, defaultChoiceOptions, nextOptionId, type Criterion, type CriterionOption, type CriterionType } from "@/lib/criteria"
 
 type Draft = {
   id: string | null
@@ -26,9 +26,10 @@ type Draft = {
   unit: string
   step: string
   goal: Goal
+  options: CriterionOption[]
 }
 
-const emptyDraft = (index: number): Draft => ({
+const emptyDraft = (index: number, labels: [string, string]): Draft => ({
   id: null,
   name: "",
   type: "boolean",
@@ -37,6 +38,7 @@ const emptyDraft = (index: number): Draft => ({
   unit: "",
   step: "1",
   goal: DAILY,
+  options: defaultChoiceOptions(labels, index),
 })
 
 export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; today: string }) {
@@ -75,13 +77,15 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
     const original = criteria.find(c => c.id === draft.id)
     const normalizeGoal=(g: Goal) => g.kind==="weekdays" ? JSON.stringify({kind:g.kind,days:[...g.days].sort()}) : g.kind==="weekly" ? JSON.stringify({kind:g.kind,count:g.count}) : g.kind
     const goalChanged = !original || normalizeGoal(latestGoal(original,today)) !== normalizeGoal(draft.goal)
+    const options = draft.type === "choice" ? draft.options.map((option) => ({ ...option, label: option.label.trim() })) : undefined
     const fields = {
       name: draft.name,
-      color: draft.color,
+      color: draft.type === "choice" ? (options?.[0]?.color ?? draft.color) : draft.color,
       inverted: (draft.type === "boolean" || draft.type === "scale") && draft.inverted,
       unit: draft.type === "number" && draft.unit.trim() ? draft.unit.trim() : null,
       step: draft.type === "number" && step > 0 ? step : 1,
       ...(draft.type === "boolean" && goalChanged && { goal: draft.goal }),
+      ...(options && { options }),
     }
     run(
       () => (draft.id ? updateCriterion(draft.id, fields) : createCriterion({ ...fields, type: draft.type })),
@@ -106,11 +110,12 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                   unit: c.unit ?? "",
                   step: String(c.step),
                   goal: latestGoal(c, today),
+                  options: c.options?.length ? c.options : defaultChoiceOptions([t("Option 1", "Option 1"), t("Option 2", "Option 2")]),
                 })
               }
               className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left"
             >
-              <span className="size-2 shrink-0 rounded-full" style={{ background: c.color }} />
+              <span className="size-2 shrink-0 rounded-full" style={{ background: c.type === "choice" && c.options?.length ? `conic-gradient(${c.options.map((option) => option.color).join(", ")})` : c.color }} />
               <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-[15px]">{c.name}</span>
                 {latestGoal(c,today).kind!=="daily" && <span className="truncate text-[11px] text-muted-foreground">{latestGoal(c,today).kind==="weekly"? (latestGoal(c,today) as {kind:"weekly";count:number}).count+"× / "+t("sem.","wk"):t("Jours fixes","Fixed days")}</span>}</span>
               <span className="shrink-0 rounded-md border border-input px-2 py-0.5 text-xs text-foreground/80">
@@ -139,7 +144,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
         ))}
         <button
           type="button"
-          onClick={() => setDraft(emptyDraft(criteria.length))}
+          onClick={() => setDraft(emptyDraft(criteria.length, [t("Option 1", "Option 1"), t("Option 2", "Option 2")]))}
           className="flex h-13 w-full items-center gap-2.5 px-3.5 text-[15px] font-medium"
         >
           <Plus className="size-4" aria-hidden="true" />
@@ -154,13 +159,13 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
           {PRESETS.map(group => <section key={group.en} className="flex flex-col gap-2">
             <h3 className="text-xs font-medium text-muted-foreground">{t(group.fr, group.en)}</h3>
             <div className="flex flex-wrap gap-1.5">{group.items.map(p => <button key={p.en} type="button"
-              onClick={() => {setPresets(false); setDraft({...emptyDraft(criteria.length), name:t(p.fr,p.en),type:p.type,color:p.color,unit:p.unit??"",step:String(p.step??1),inverted:p.inverted??false,goal:p.goal??DAILY})}}
+              onClick={() => {setPresets(false); setDraft({...emptyDraft(criteria.length, [t("Option 1", "Option 1"), t("Option 2", "Option 2")]), name:t(p.fr,p.en),type:p.type,color:p.color,unit:p.unit??"",step:String(p.step??1),inverted:p.inverted??false,goal:p.goal??DAILY})}}
               className="flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm"><span className="size-2 rounded-full" style={{background:p.color}}/>{t(p.fr,p.en)}</button>)}</div>
           </section>)}
         </DialogContent>
       </Dialog>
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
           {draft && (
             <form
               className="flex flex-col gap-4"
@@ -194,7 +199,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                         key={type}
                         type="button"
                         aria-pressed={draft.type === type}
-                        onClick={() => setDraft({ ...draft, type, step: type === "number" ? draft.step : "1" })}
+                        onClick={() => setDraft({ ...draft, type, step: type === "number" ? draft.step : "1", options: type === "choice" && draft.options.length >= MIN_CHOICE_OPTIONS ? draft.options : defaultChoiceOptions([t("Option 1", "Option 1"), t("Option 2", "Option 2")], criteria.length) })}
                         className={cn(
                           "h-10 rounded-lg border text-[13px] font-medium",
                           draft.type === type ? "border-foreground bg-foreground text-background" : "border-input",
@@ -207,6 +212,12 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                 </fieldset>
               )}
 
+              {draft.type === "choice" ? (
+                <ChoiceOptionsEditor
+                  options={draft.options}
+                  onChange={(options) => setDraft({ ...draft, options, color: options[0]?.color ?? draft.color })}
+                />
+              ) : (
               <fieldset>
                 <legend className="mb-2 text-sm font-medium">{t("Couleur", "Color")}</legend>
                 <div className="flex flex-wrap gap-2">
@@ -226,6 +237,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                   ))}
                 </div>
               </fieldset>
+              )}
 
               {(draft.type === "boolean" || draft.type === "scale") ? (
                 <label className="flex items-center justify-between gap-3 text-sm font-medium">
@@ -261,7 +273,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                     />
                   </div>
                 </div>
-              ) : <p className="text-xs text-muted-foreground">{draft.type === "duration" ? t("Saisie en heures et minutes.", "Enter hours and minutes.") : t("Saisie d’une heure de la journée.", "Enter a time of day.")}</p>}
+              ) : draft.type === "duration" || draft.type === "time" ? <p className="text-xs text-muted-foreground">{draft.type === "duration" ? t("Saisie en heures et minutes.", "Enter hours and minutes.") : t("Saisie d’une heure de la journée.", "Enter a time of day.")}</p> : null}
               {draft.type === "boolean" && <fieldset className="flex flex-col gap-2">
                 <legend className="mb-2 text-sm font-medium">{t("Fréquence de l’objectif", "Goal frequency")}</legend>
                 <div className="grid grid-cols-3 gap-1.5">{([DAILY, {kind:"weekdays",days:[0,2,4]}, {kind:"weekly",count:3}] as Goal[]).map((g,i) =>
@@ -294,7 +306,7 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
                     {t("Archiver", "Archive")}
                   </Button>
                 )}
-                <Button type="submit" size="lg" disabled={pending || !draft.name.trim() || (draft.type === "boolean" && draft.goal.kind==="weekdays" && !draft.goal.days.length)}>
+                <Button type="submit" size="lg" disabled={pending || !draft.name.trim() || (draft.type === "boolean" && draft.goal.kind==="weekdays" && !draft.goal.days.length) || (draft.type === "choice" && (draft.options.length < MIN_CHOICE_OPTIONS || draft.options.some((option) => !option.label.trim())))}>
                   {t("Enregistrer", "Save")}
                 </Button>
               </DialogFooter>
@@ -303,5 +315,93 @@ export function CriteriaEditor({ criteria, today }: { criteria: Criterion[]; tod
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+function ChoiceOptionsEditor({ options, onChange }: { options: CriterionOption[]; onChange: (options: CriterionOption[]) => void }) {
+  const { t } = useLocale()
+  const [picking, setPicking] = useState<number | null>(null)
+
+  function move(index: number, direction: -1 | 1) {
+    const next = [...options]
+    const target = index + direction
+    ;[next[index], next[target]] = [next[target], next[index]]
+    onChange(next)
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{t("Options", "Options")}</legend>
+      <div className="divide-y rounded-xl border">
+        {options.map((option, index) => (
+          <div key={option.id} className="flex flex-col gap-2 px-2.5 py-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label={t(`Couleur de ${option.label || `option ${index + 1}`}`, `Color for ${option.label || `option ${index + 1}`}`)}
+                aria-expanded={picking === option.id}
+                onClick={() => setPicking(picking === option.id ? null : option.id)}
+                className="size-8 shrink-0 rounded-full ring-offset-2 ring-offset-popover"
+                style={{ background: option.color }}
+              />
+              <Input
+                aria-label={t(`Nom de l’option ${index + 1}`, `Option ${index + 1} name`)}
+                required
+                maxLength={MAX_OPTION_LABEL}
+                value={option.label}
+                onChange={(e) => onChange(options.map((item) => item.id === option.id ? { ...item, label: e.target.value } : item))}
+                className="h-10 min-w-0 flex-1"
+              />
+            </div>
+            <div className="flex justify-end gap-0.5">
+              <Button type="button" variant="ghost" size="icon" aria-label={t("Monter l’option", "Move option up")} disabled={index === 0} onClick={() => move(index, -1)}>
+                <ChevronUp />
+              </Button>
+              <Button type="button" variant="ghost" size="icon" aria-label={t("Descendre l’option", "Move option down")} disabled={index === options.length - 1} onClick={() => move(index, 1)}>
+                <ChevronDown />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("Supprimer l’option", "Delete option")}
+                disabled={options.length <= MIN_CHOICE_OPTIONS}
+                onClick={() => onChange(options.filter((item) => item.id !== option.id))}
+              >
+                ×
+              </Button>
+            </div>
+            {picking === option.id && (
+              <div className="flex flex-wrap gap-2 pb-1">
+                {PALETTE.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={t(`Couleur ${color}`, `Color ${color}`)}
+                    aria-pressed={option.color === color}
+                    onClick={() => {
+                      onChange(options.map((item) => item.id === option.id ? { ...item, color } : item))
+                      setPicking(null)
+                    }}
+                    className={cn("size-8 rounded-full", option.color === color && "ring-2 ring-foreground ring-offset-2 ring-offset-popover")}
+                    style={{ background: color }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {options.length < MAX_CHOICE_OPTIONS && (
+        <button
+          type="button"
+          onClick={() => onChange([...options, { id: nextOptionId(options), label: "", color: PALETTE[options.length % PALETTE.length] }])}
+          className="flex h-11 items-center gap-2 px-1 text-sm font-medium"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          {t("Ajouter une option", "Add an option")}
+        </button>
+      )}
+    </fieldset>
   )
 }
