@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { renamedTags } from "@/lib/tags"
 import { DayEditor } from "@/components/day-editor"
 import type { Criterion, DayEntry } from "@/lib/criteria"
 import type { DayPatch } from "@/lib/day-patch"
@@ -61,6 +62,12 @@ export function DayNavigator({ initialDay, today, criteria, initialEntries, init
   return <DayEditor key={day} day={day} today={today} criteria={criteria}
     entry={entries.find(e => e.day === day) ?? null}
     recentTags={recentTags}
+    onTagRenamed={(from, to) => {
+      setTags(previous => renamedTags(previous, from, to))
+      setEntries(previous => previous.map(entry => ({
+        ...entry, tags: renamedTags(entry.tags, from, to),
+      })))
+    }}
     lastValues={lastValuesBefore(entries, day)}
     streak={streak(new Set(loggedDays), today).current}
     onDayNavigate={navigate}

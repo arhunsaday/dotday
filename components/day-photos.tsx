@@ -222,11 +222,6 @@ export function DayPhotos({ day, existing, disabled, onChange, onBusy }: Props) 
           </div>
         )
       )}
-      {photos && photos.length < MAX_PHOTOS && (
-        <p className="hidden text-xs text-muted-foreground lg:block">
-          {t("Glisse tes photos ici ou colle-les avec Ctrl+V ou ⌘V.", "Drop photos here or paste with Ctrl+V or ⌘V.")}
-        </p>
-      )}
       {photos && preview !== null && (
         <Dialog
           open

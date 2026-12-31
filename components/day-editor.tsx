@@ -9,7 +9,8 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Flame, Minus, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { deleteDay, saveDay } from "@/app/actions"
+import { renamedTags, tagName } from "@/lib/tags"
+import { deleteDay, renameTag, saveDay } from "@/app/actions"
 import { cn } from "@/lib/utils"
 import { intlLocale, MOOD_EN } from "@/lib/locale"
 import { cityForDay, weekForDay, dayHref } from "@/lib/day-window"
@@ -35,13 +36,18 @@ type Props = {
   onDayNavigate?: (day: string) => void
   weekEntries?: readonly DayEntry[]
   onSaved?: (patch: DayPatch) => void
+  onTagRenamed: (from: string, to: string) => void
   onDeleted?: () => void
 }
 
-export function DayEditor({ day, today, criteria, entry, recentTags, lastValues, streak, onDayNavigate, weekEntries = [], onSaved, onDeleted }: Props) {
+export function DayEditor({ day, today, criteria, entry, recentTags, lastValues, streak, onDayNavigate, weekEntries = [], onSaved, onDeleted, onTagRenamed }: Props) {
   const { t, locale } = useLocale()
   const [rating, setRating] = useState(entry?.rating ?? null)
   const [values, setValues] = useState<Record<string, number>>(entry?.values ?? {})
+  const [source, setSource] = useState("")
+  const [newName, setNewName] = useState("")
+  const [renaming, setRenaming] = useState(false)
+  const target = tagName(newName)
   const [tags, setTags] = useState<string[]>(entry?.tags ?? [])
   const [cityEdit, setCityEdit] = useState<string | null | undefined>(undefined)
   const city = cityEdit === undefined ? cityForDay(weekEntries, day) : cityEdit
@@ -174,6 +180,25 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
       if (hadPendingNote) void save({ note })
       toast.error(t("Impossible de supprimer la journée. Réessaie.", "Could not delete the day. Try again."))
     } finally { setDeleting(false) }
+  }
+
+  async function submitRename() {
+    if (!source || !target || source === target || renaming) return
+    setRenaming(true)
+    try {
+      flushNote()
+      await queue.current
+      if (failed.current) return
+      await renameTag(source, target)
+      setTags(previous => renamedTags(previous, source, target))
+      onTagRenamed(source, target)
+      setSource("")
+      toast.success(t("Tag renommé", "Tag renamed"))
+    } catch {
+      toast.error(t("Impossible de renommer le tag.", "Could not rename tag."))
+    } finally {
+      setRenaming(false)
+    }
   }
 
   function toggleTag(tag: string) {
@@ -371,7 +396,52 @@ export function DayEditor({ day, today, criteria, entry, recentTags, lastValues,
         onBusy={busy => { photoBusy.current = busy }} onChange={photos => save({photos})} />
 
       <section className="flex flex-col gap-2 lg:col-start-1">
-        <h2 className="text-[13px] font-medium text-muted-foreground">Tags</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-[13px] font-medium text-muted-foreground">Tags</h2>
+          {allTags.length > 0 && (
+            <button type="button" className="-my-2 py-2 text-xs text-muted-foreground hover:text-foreground"
+              disabled={deleting} onClick={() => { setSource(allTags[0]); setNewName(allTags[0]) }}>
+              {t("Renommer", "Rename")}
+            </button>
+          )}
+        </div>
+        <Dialog open={!!source} onOpenChange={open => { if (!open && !renaming) setSource("") }}>
+          <DialogContent showCloseButton={!renaming}>
+            <DialogHeader>
+              <DialogTitle>{t("Renommer un tag", "Rename a tag")}</DialogTitle>
+              <DialogDescription>
+                {t("Le nom changera sur toutes les journées de ton journal. Les tags identiques seront fusionnés.",
+                  "This changes the name across your journal. Matching tags will be merged.")}
+              </DialogDescription>
+            </DialogHeader>
+            <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void submitRename() }}>
+              <label className="grid gap-1 text-sm">
+                Tag
+                <select className="h-11 w-full rounded-xl border bg-background px-3 text-base"
+                  disabled={renaming} value={source} onChange={event => {
+                    setSource(event.target.value)
+                    setNewName(event.target.value)
+                  }}>
+                  {allTags.map(tag => <option key={tag} value={tag}>#{tag}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                {t("Nouveau nom", "New name")}
+                <input className="h-11 w-full rounded-xl border bg-background px-3 text-base"
+                  value={newName} disabled={renaming} maxLength={24} onFocus={event => event.target.select()}
+                  onChange={event => setNewName(event.target.value)} />
+              </label>
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={renaming} onClick={() => setSource("")}>
+                  {t("Annuler", "Cancel")}
+                </Button>
+                <Button type="submit" disabled={renaming || !target || source === target}>
+                  {renaming ? "…" : target !== source && allTags.includes(target) ? t("Fusionner", "Merge") : t("Renommer", "Rename")}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
         <div className="flex flex-wrap gap-2">
           {allTags.map((tag) => {
             const on = tags.includes(tag)
@@ -571,7 +641,7 @@ function TagAdder({ onAdd }: { onAdd: (tag: string) => void }) {
   const [text, setText] = useState("")
 
   function submit() {
-    const tag = text.trim().toLowerCase().replace(/^#/, "").replace(/\s+/g, "-").slice(0, 24)
+    const tag = tagName(text)
     if (tag) onAdd(tag)
     setText("")
     setOpen(false)
