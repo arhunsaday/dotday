@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import Image from "next/image"
 import { Camera, X } from "lucide-react"
 import { toast } from "sonner"
@@ -46,6 +46,7 @@ export function DayPhotos({ day, existing, disabled, onChange, onBusy }: Props) 
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<number | null>(null)
+  const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const mounted = useRef(false)
   useEffect(() => {
@@ -68,12 +69,16 @@ export function DayPhotos({ day, existing, disabled, onChange, onBusy }: Props) 
       })
     return () => controller.abort()
   }, [day, photos, error])
-  async function change(next: string[], file?: File) {
+  async function change(next: string[], files: File[] = []) {
     if (disabled || busy) return
+    if (next.length + files.length > MAX_PHOTOS) {
+      toast.error(t("3 photos maximum par jour.", "Up to 3 photos per day."))
+      return
+    }
     setBusy(true)
     onBusy(true)
     try {
-      if (file) next = [...next, await compress(file)]
+      for (const file of files) next = [...next, await compress(file)]
       if (!mounted.current) return
       setPhotos(next)
       await onChange(next)
@@ -86,8 +91,72 @@ export function DayPhotos({ day, existing, disabled, onChange, onBusy }: Props) 
       setBusy(false)
     }
   }
+  const receive = useEffectEvent((files: File[]) => {
+    if (disabled || busy || !photos) {
+      toast.message(t("Photos indisponibles pour le moment.", "Photos are temporarily unavailable."))
+      return
+    }
+    void change(photos, files)
+  })
+
+  useEffect(() => {
+    const modalOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')
+    function paste(event: ClipboardEvent) {
+      const data = event.clipboardData
+      if (!data || event.defaultPrevented || modalOpen()) return
+      const images = Array.from(data.files).filter(file => file.type.startsWith("image/"))
+      if (!images.length) return
+      if (data.getData("text/plain") && event.target instanceof Element &&
+          event.target.closest("input, textarea, [contenteditable]")) return
+      event.preventDefault()
+      receive(images)
+    }
+    function over(event: DragEvent) {
+      const data = event.dataTransfer
+      if (!data?.types.includes("Files")) return
+      event.preventDefault()
+      data.dropEffect = modalOpen() ? "none" : "copy"
+      setDragging(!modalOpen())
+    }
+    function reset() {
+      setDragging(false)
+    }
+    function leave(event: DragEvent) {
+      if (!event.relatedTarget) reset()
+    }
+    function drop(event: DragEvent) {
+      reset()
+      const data = event.dataTransfer
+      if (!data?.files.length || event.defaultPrevented) return
+      event.preventDefault()
+      if (!modalOpen()) receive(Array.from(data.files))
+    }
+    document.addEventListener("paste", paste)
+    document.addEventListener("dragover", over)
+    document.addEventListener("dragleave", leave)
+    document.addEventListener("dragend", reset)
+    document.addEventListener("drop", drop)
+    window.addEventListener("blur", reset)
+    return () => {
+      document.removeEventListener("paste", paste)
+      document.removeEventListener("dragover", over)
+      document.removeEventListener("dragleave", leave)
+      document.removeEventListener("dragend", reset)
+      document.removeEventListener("drop", drop)
+      window.removeEventListener("blur", reset)
+    }
+  }, [])
+
   return (
     <section className="flex flex-col gap-2 lg:col-start-1">
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-background/80 p-6 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-foreground/50 bg-card p-8 text-sm font-medium">
+            <Camera size={24} />
+            {t("Dépose tes photos ici", "Drop photos here")}
+          </div>
+        </div>
+      )}
       <h2 className="text-[13px] font-medium text-muted-foreground">
         Photos · {photos?.length ?? "…"}/{MAX_PHOTOS}
       </h2>
@@ -142,15 +211,21 @@ export function DayPhotos({ day, existing, disabled, onChange, onBusy }: Props) 
               ref={input}
               hidden
               type="file"
+              multiple
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif"
               onChange={(e) => {
-                const file = e.target.files?.[0]
+                const files = Array.from(e.target.files ?? [])
                 e.target.value = ""
-                if (file) void change(photos, file)
+                if (files.length) void change(photos, files)
               }}
             />
           </div>
         )
+      )}
+      {photos && photos.length < MAX_PHOTOS && (
+        <p className="hidden text-xs text-muted-foreground lg:block">
+          {t("Glisse tes photos ici ou colle-les avec Ctrl+V ou ⌘V.", "Drop photos here or paste with Ctrl+V or ⌘V.")}
+        </p>
       )}
       {photos && preview !== null && (
         <Dialog
