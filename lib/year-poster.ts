@@ -76,14 +76,18 @@ export async function makeYearPoster(data: YearPoster, locale: Locale, theme: Po
   for (const day of [1, 5, 10, 15, 20, 25, 30, 31]) {
     text(String(day), 111, top + (day - 1) * (cellH + gapY) + 22, 21, muted, 500, "right")
   }
-  const legendY = 1280
+  const legendY = 1240
   const moods = [...MOODS.map(m => ({ color: m.color, label: t(m.label, MOOD_EN[m.value - 1]) })), { color: empty, label: t("Vide", "Empty") }]
   moods.forEach((m, i) => {
-    const x = 85 + (i + 0.5) * 910 / moods.length
-    box(x - 15, legendY, 30, 18, 5, m.color)
-    text(m.label, x, legendY + 50, 22, ink, 500, "center")
+    const x = 85 + i * 155
+    box(x, legendY + 25, 27, 27, 6, m.color)
+    text(m.label, x + 36, legendY + 47, 21, ink, 500)
   })
-  text("dotday.arhun.fr", POSTER_WIDTH / 2, 1394, 21, muted, 500, "center")
+  ctx.strokeStyle = empty
+  ctx.lineWidth = 2
+  ctx.beginPath(); ctx.moveTo(85, 1330); ctx.lineTo(995, 1330); ctx.stroke()
+  text(t(`${data.year}, une journée à la fois.`, `${data.year}, one day at a time.`), 85, 1382, 26, muted, 500)
+  text("dotday.arhun.fr", 995, 1382, 24, muted, 500, "right")
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed")), "image/png")
